@@ -1,0 +1,20 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow515847.exists_strictMono_counterexample",
+    "Mathoverflow515847.mathoverflow_515847",
+    "Mathoverflow515847.hypercube_slab_unimodular_threshold",
+    "Mathoverflow515847.periodic_gap_phase_transition",
+    "Mathoverflow515847.minSignedSum_bdd_dichotomy",
+    "Mathoverflow515847.diophantine_equivalence_and_compactness",
+    "Mathoverflow515847.positive_signed_balance_criteria",
+    "Mathoverflow515847.prime_sequence_signed_balance"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}

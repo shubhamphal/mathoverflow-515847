@@ -1,0 +1,734 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[expansion=false]{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks,bookmarks=false]{hyperref}
+
+\raggedbottom
+\emergencystretch=1.5em
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leandecl}[2]{\texttt{#1} (\texttt{\#L#2})}
+
+\title[Moving-Scale Obstructions for Signed Subset-Sum Balance]{Moving-Scale Obstructions and the Critical Step-Ratio Threshold for Signed Subset-Sum Balance}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 11B75, 11P70; Secondary 11J71, 05A05}
+\keywords{Signed subset sums, complete sequences, Diophantine divergence, distance to the nearest integer, step-ratio threshold, hypercube slabs, Frobenius problem, discrete Fourier analysis, Bertrand postulate}
+
+\begin{document}
+
+\begin{abstract}
+For a sequence $a = (a_n)_{n \ge 0}$ of positive integers and each prefix length
+$n \ge 0$, let $S_n = \sum_{i=0}^{n-1} a_i$ and let
+$M_a(n) = \min_{\varepsilon \in \{-1, 1\}^n} \bigl|\sum_{i=0}^{n-1} \varepsilon_i a_i\bigr|$
+denote the minimum absolute signed prefix sum. Motivated by single-scale lattice
+obstructions and by the Diophantine completeness theory of Cassels and
+Erd\H{o}s, John C (MathOverflow question 515847, October~8, 2026) conjectured
+that if $\sum_{n=0}^{\infty} \min_{k \in \mathbb{Z}} |a_n - \mu k| = \infty$ for
+every real $\mu > 1$ and $\limsup_{n \to \infty} a_n / S_n < 1$, then
+$M_a(n) \le 1$ for all sufficiently large $n$.
+
+We disprove this conjecture across the entire closed step-ratio interval
+$[\sqrt{2} - 1, 1]$ and establish structural thresholds separating moving-scale
+obstructions from positive signed-sum balance. Setting $c^* = \sqrt{2} - 1$,
+the unique positive root of $c^2 + 2c = 1$, we construct for every
+$c \in [c^*, 1]$ and every integer $B \ge 2$ a strictly increasing sequence $a$
+of positive integers satisfying both the $L^1$ divergence hypothesis and
+Cassels's stronger $L^2$ condition
+$\sum_{n=0}^{\infty} \bigl(\min_{k \in \mathbb{Z}} |a_n - \mu k|\bigr)^2 = \infty$
+for all real $\mu > 1$, attaining $\limsup_{n \to \infty} a_n / S_n = c$, and
+satisfying $M_a(n) = B$ on a set of prefix lengths $n$ of asymptotic density
+$1$ by propagating a periodic exclusion invariant across growing coprime moduli
+$v_{j+1} = 2 k_j v_j + 1$. We prove that $c^* = \sqrt{2} - 1$ is algebraically
+sharp: whenever $0 \le u_i \le c^* \bigl(1 + \sum_{j < i} u_j\bigr)$ for
+$0 \le i < k$ and $|t| \le c^* \bigl(1 + \sum_{i < k} u_i\bigr)$, the shifted
+hypercube slab
+$F_k(u, t) = \{\varepsilon \in \{-1, 1\}^k : |\sum_{i < k} \varepsilon_i u_i - t| \le 1\}$
+is nonempty and its pairwise differences generate $(2\mathbb{Z})^k$, ruling out
+single-class periodic escapes modulo $2d$ ($d \ge 2$) at ratios at most $c^*$
+and collapsing sufficiently wide even subset-sum cores strictly below $c^*$,
+whereas unimodular spanning fails at $k = 2$ for every $c > c^*$. We also prove
+the boundedness dichotomy for $M_a(n)$ at $\limsup_{n \to \infty} a_n / S_n = 1$,
+unconditional positive balance criteria via Brauer--Schur absorption and a
+discrete Fourier major/minor-arc bound, and exact balance
+$M_p(n) = S_n \bmod 2 \le 1$ for all $n \ge 2$ for the prime sequence $p_n$.
+All results are formally verified in Lean~4.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+\subsection{Background and problem statement}
+
+Let $a = (a_n)_{n \ge 0}$ be a sequence of positive integers (indexed from $0$ throughout to align verbatim with our formalization; shifting indices by $1$ translates directly to $(a_1, a_2, \ldots)$). For each integer $n \ge 0$, write
+
+\[
+S_n = \sum_{i=0}^{n-1} a_i, \qquad r_a(n) = \frac{a_n}{S_n} \quad (n \ge 1),
+\]
+
+with the convention $S_0 = 0$ and $r_a(0) = 0$, and define the signed prefix-sum set, the unsigned subset-sum set, and the minimum absolute signed prefix sum by
+
+\[
+\Sigma_a(n) = \left\{\sum_{i=0}^{n-1} \varepsilon_i a_i : \varepsilon \in \{-1, 1\}^n\right\}, \qquad P_a(n) = \left\{\sum_{i \in I} a_i : I \subseteq \{0, \ldots, n-1\}\right\},
+\]
+
+\[
+M_a(n) = \min_{z \in \Sigma_a(n)} |z| = \min_{\varepsilon \in \{-1, 1\}^n} \left|\sum_{i=0}^{n-1} \varepsilon_i a_i\right|.
+\]
+
+The bijection $I = \{i < n : \varepsilon_i = -1\}$ identifies $\Sigma_a(n)$ with $\{S_n - 2u : u \in P_a(n)\}$. In particular, every element $z \in \Sigma_a(n)$ satisfies $z \equiv S_n \pmod{2}$, so $M_a(n) \ge (S_n \bmod 2)$ always holds, and $M_a(n) \le 1$ is equivalent to the exact parity-minimal identity $M_a(n) = (S_n \bmod 2)$, which in turn is equivalent to $\lfloor S_n / 2 \rfloor \in P_a(n)$. Thus the asymptotic minimization of offline signed prefix sums---in contrast to the online sign-selection games of Spencer \cite{Spe77}---asks precisely when the midpoint of the feasible interval $[0, S_n]$ eventually belongs to the finite subset-sum set $P_a(n)$.
+
+Two classical obstructions prevent $\lfloor S_n / 2 \rfloor \in P_a(n)$ from holding eventually. The first is \emph{Archimedean} (excessive step growth), governed by Brown's completeness criterion \cite{Bro61}: if $\limsup_{n \to \infty} r_a(n) > 1$, then $a_n - S_n \to +\infty$ along a subsequence of indices $n$, forcing $M_a(n + 1) \ge a_n - S_n \to +\infty$; even at the boundary $\limsup_{n \to \infty} r_a(n) = 1$, choosing $a_n = S_n - g_n$ with a small fixed offset $g_n \in \{2, 3\}$ can hold $M_a(n + 1)$ strictly above $1$ while $a_n = S_n + (n \bmod 2)$ satisfies $M_a(n + 1) \le 1$ \cite{Joh26}. The second is \emph{Diophantine} (approximate alignment with a scaled lattice $\mu \mathbb{Z}$): for $x \in \mathbb{R}$ and $\mu > 0$, set
+
+\[
+d(x, \mu \mathbb{Z}) = \inf_{k \in \mathbb{Z}} |x - \mu k| = \min_{k \in \mathbb{Z}} |x - \mu k|, \qquad \|x\| = d(x, \mathbb{Z}) = \min_{k \in \mathbb{Z}} |x - k|.
+\]
+
+If there exists a fixed real scale $\mu > 1$ such that $\sum_{n=0}^{\infty} d(a_n, \mu \mathbb{Z}) < \mu - 1$ and the nearest-integer quotient $q_n = \mathrm{round}(a_n / \mu)$ is odd for infinitely many $n$, then $\sum_{i=0}^{n-1} q_i$ is odd infinitely often; for every such $n$ and every $\varepsilon \in \{-1, 1\}^n$, $\bigl|\sum_{i=0}^{n-1} \varepsilon_i q_i\bigr| \ge 1$ and therefore
+
+\[
+\left|\sum_{i=0}^{n-1} \varepsilon_i a_i\right| \ge \mu \left|\sum_{i=0}^{n-1} \varepsilon_i q_i\right| - \sum_{i=0}^{n-1} d(a_i, \mu \mathbb{Z}) > \mu - (\mu - 1) = 1,
+\]
+
+giving $M_a(n) \ge 2$ infinitely often \cite{Joh26}. Using the scaling identity $d(a_n, \mu \mathbb{Z}) = \mu \|\theta a_n\|$ for $\theta = 1/\mu \in (0, 1)$, ruling out convergent lattice alignment at every real $\mu > 1$ is equivalent to the $L^1$ nearest-integer divergence condition
+
+\[
+\sum_{n=0}^{\infty} \|\theta a_n\| = \infty \qquad \text{for every } \theta \in (0, 1).
+\]
+
+In the neighboring theory of \emph{complete sequences}---strictly increasing sequences whose subset sums represent every sufficiently large positive integer \cite{BEGL96,CFH16,Erd62,Gra64,Ric49,Spr48}---Cassels \cite{Cas60} proved via the circle method that a set $A \subseteq \mathbb{N}_{>0}$ is complete whenever $(|A \cap (x, 2x]|) / \log \log x \to \infty$ as $x \to \infty$ and the $L^2$ Diophantine series $\sum_{a \in A} \|\theta a\|^2$ diverges for every $\theta \in (0, 1)$, and Erd\H{o}s \cite{Erd62} subsequently investigated completeness under dyadic count divergence $|A \cap (x, 2x]| \to \infty$ combined with $L^1$ divergence $\sum_{a \in A} \|\theta a\| = \infty$.
+
+In October 2026, John C \cite{Joh26} formulated the following conjecture for full-prefix signed sums, where the growth condition is the natural step-ratio bound $\limsup_{n \to \infty} a_n / S_n < 1$ (evaluated in the extended real line $\overline{\mathbb{R}} = [-\infty, +\infty]$ so that unbounded step ratios have limit superior $+\infty$), and also asked about the behavior of concrete arithmetic sequences such as the primes and prime powers.
+
+\begin{conjecture}[{John C \cite{Joh26}}]\label{con:1_1}
+Let $(a_n)_{n \ge 0}$ be a sequence of positive integers such that
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item for every real $\mu > 1$, $\sum_{n=0}^{\infty} \min_{k \in \mathbb{Z}} |a_n - \mu k| = \infty$, and
+\item $\limsup_{n \to \infty} \dfrac{a_n}{\sum_{i=0}^{n-1} a_i} < 1$.
+\end{enumerate}
+
+Then $M_a(n) \le 1$ for all sufficiently large $n$.
+\end{conjecture}
+
+\subsection{Main results}
+
+We show that Conjecture 1.1 is \textbf{false}, and in fact fails in a strong quantitative form all the way down to the algebraic threshold
+
+\[
+c^* = \sqrt{2} - 1 = 0.41421356\ldots,
+\]
+
+the unique positive solution of $c^2 + 2c = 1$. Every fixed-scale obstruction is excluded by compactness (Theorem 1.5), yet a multi-stage construction can lock its signed sums away from an infinite cascade of moving even lattices $2 v_0 \mathbb{Z}, 2 v_1 \mathbb{Z}, 2 v_2 \mathbb{Z}, \ldots$ linked by the coprime recurrence $v_{j+1} = 2 k_j v_j + 1$.
+
+\begin{theorem}[\leandecl{exists\_strictMono\_counterexample}{6012}; \leandecl{mathoverflow\_515847}{6031}]\label{the:1_2}
+For every real number $c \in [\sqrt{2} - 1, 1]$ and every integer $B \ge 2$, there exists a sequence $a = (a_n)_{n \ge 0}$ of positive integers with the following properties:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $a$ is strictly increasing ($a_0 < a_1 < a_2 < \cdots$);
+\item $a$ satisfies both the $L^1$ Diophantine divergence condition $\sum_{n=0}^{\infty} d(a_n, \mu \mathbb{Z}) = \infty$ and Cassels's stronger $L^2$ divergence condition $\sum_{n=0}^{\infty} d(a_n, \mu \mathbb{Z})^2 = \infty$ for every real $\mu > 1$;
+\item the extended-real step-ratio limit superior satisfies $\limsup_{n \to \infty} a_n / S_n = c$ exactly;
+\item the exact equality $M_a(n) = B$ holds on a set of prefix lengths $n$ of asymptotic density $1$:
+\[
+   \lim_{N \to \infty} \frac{\bigl|\{n \in \{1, \ldots, N\} : M_a(n) = B\}\bigr|}{N} = 1,
+   \]
+and in particular $M_a(n) = B \ge 2$ for infinitely many $n$.
+\end{enumerate}
+
+Specializing to $c = \sqrt{2} - 1 < 1$ and $B = 2$ refutes Conjecture 1.1.
+\end{theorem}
+
+Four features of Theorem 1.2 deserve emphasis. First, $a$ is strictly increasing, so the failure of Conjecture 1.1 is not an artifact of repeated terms and does not conflict with positive subset-sum completeness theorems of Cassels--Erd\H{o}s type \cite{Cas60,Erd62}: while the plateaus within each stage are long arithmetic progressions with $r_a(n) \to 0$, the inter-stage jumps create bounded-count dyadic windows producing the exact prescribed limit superior $c \in [\sqrt{2} - 1, 1]$, and even Cassels's $L^2$ condition cannot prevent moving-modulus gaps at the midpoint $S_n / 2$. Second, the boundary point $c = c^* = \sqrt{2} - 1$ itself is attained via a shrinking supercritical schedule $c_j \downarrow c^*$. Third, the failure of $M_a(n) \le 1$ is generic in $n$ (density $1$, with at most $O(\sqrt{N})$ exceptional indices in $\{1, \ldots, N\}$) rather than merely sporadic. Fourth, the constant plateau $B$ can be chosen arbitrarily large, and Theorem 1.4 below shows that no single sequence with $\limsup_{n \to \infty} r_a(n) < 1$ can make $M_a(n)$ unbounded.
+
+Our second pair of theorems explains why the exact irrational constant $c^* = \sqrt{2} - 1$ emerges and proves that it is the sharp threshold both for unimodular spanning of central hypercube slabs and for single-class periodic locking (including the mod-$4$ parity mechanism corresponding to even subset-sum cores). Given $c \in \mathbb{R}$, call a tuple $u = (u_0, \ldots, u_{k-1}) \in \mathbb{R}^k$ \emph{$c$-admissible} if $0 \le u_i \le c \bigl(1 + \sum_{j < i} u_j\bigr)$ for every $0 \le i < k$, and for $t \in \mathbb{R}$ define the shifted hypercube slab
+
+\[
+F_k(u, t) = \left\{\varepsilon \in \{-1, 1\}^k : \left|\sum_{i=0}^{k-1} \varepsilon_i u_i - t\right| \le 1\right\}.
+\]
+
+\begin{theorem}[Sharp $\sqrt{2} - 1$ hypercube-slab and periodic phase transition]\label{the:1_3}
+The threshold $c^* = \sqrt{2} - 1$ satisfies parts~\textup{(1)}--\textup{(2)}
+(\leandecl{hypercube\_slab\_unimodular\_threshold}{6066}) and parts~\textup{(3)}--\textup{(4)}
+(\leandecl{periodic\_gap\_phase\_transition}{6107}) below.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item (Unimodular slab spanning up to $c^* = \sqrt{2} - 1$.) For every $k \ge 0$, every $c^*$-admissible $u \in \mathbb{R}^k$, and every $t \in \mathbb{R}$ with $|t| \le c^* \bigl(1 + \sum_{i=0}^{k-1} u_i\bigr)$, the set $F_k(u, t)$ is nonempty and the additive subgroup of $\mathbb{Z}^k$ generated by $\{ \varepsilon^{(1)} - \varepsilon^{(2)} : \varepsilon^{(1)}, \varepsilon^{(2)} \in F_k(u, t) \}$ is the full even lattice $(2\mathbb{Z})^k$. At $t = 0$, $F_k(u, 0)$ generates the full parity lattice $\langle \{-1, 1\}^k \rangle_{\mathbb{Z}}$; consequently, for any abelian group $G$, elements $g_0, \ldots, g_{k-1} \in G$, and $g_* \in G$, if $\sum_{i=0}^{k-1} \varepsilon_i g_i = g_*$ for all $\varepsilon \in F_k(u, 0)$, then $2 g_i = 0$ for every $0 \le i < k$.
+\item (Rank collapse above $c^* = \sqrt{2} - 1$.) For every real $c > c^*$, there exists a strictly positive $c$-admissible pair $u = (u_0, u_1) \in \mathbb{R}^2$ such that $F_2(u, 0) = \{(1, -1), (-1, 1)\}$, so $\varepsilon_0 + \varepsilon_1 = 0$ on $F_2(u, 0)$ and $(2, 0) \notin \langle F_2(u, 0) \rangle_{\mathbb{Z}}$.
+\item (Single-class periodic collapse at $c \le c^*$.) Let $a = (a_n)_{n \ge 0}$ be a sequence of positive integers, $N \ge 1$, and $d \ge 2$. Suppose every integer $z \in [-S_N, S_N]$ with $z \equiv S_N \pmod{2}$ and $2d \nmid z$ belongs to $\Sigma_a(N)$, and suppose $r_a(n) \le c^*$ for all $n \ge N$. Then for every $m \ge N$, $M_a(m) \ge 2$ implies $d \mid a_i$ for all $N \le i < m$; hence if $\sum_{n=0}^{\infty} d(a_n, d\mathbb{Z}) = \infty$, then $M_a(n) = (S_n \bmod 2) \le 1$ for all sufficiently large $n$.
+\item (Even-core collapse strictly below $c^*$ vs. critical escape at $c^*$.) If $0 \le c < c^*$, $N \ge 1$, $P_a(N)$ contains every even integer in $[g, S_N - g]$ where $2g + 2 \le (1 - c^2 - 2c) S_N$, $r_a(n) \le c$ for all $n \ge N$, and $\sum_{n=0}^{\infty} d(a_n, 2\mathbb{Z}) = \infty$, then there exists $g' \ge 0$ such that $[g', S_n - g'] \subseteq P_a(n)$ and $M_a(n) = (S_n \bmod 2)$ for all sufficiently large $n$. By contrast, there exists a strictly increasing $L^2$-divergent positive-integer sequence $a$ and $N \ge 1$ such that $P_a(N)$ contains every even integer in $[0, S_N]$, $\Sigma_a(N)$ contains every parity-compatible integer in $[-S_N, S_N]$ not divisible by $4$, $\limsup_{n \to \infty} r_a(n) = c^*$, and $M_a(n) = 2$ infinitely often.
+\end{enumerate}
+\end{theorem}
+
+We next establish the exact boundedness dichotomy at $\limsup_{n \to \infty} r_a(n) = 1$, together with the single-scale compactness theorem. Define the \emph{maximum hole-run length} $H_a(n)$ of $P_a(n)$ as the least integer $G \ge 0$ such that for every integer $u \in [0, S_n]$ there exists $p \in P_a(n)$ with $p \le u \le p + G$.
+
+\begin{theorem}[\leandecl{minSignedSum\_bdd\_dichotomy}{6229}]\label{the:1_4}
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For any sequence $a = (a_n)_{n \ge 0}$ of nonnegative integers satisfying $a_n \le S_n + 1$ for all sufficiently large $n$, the sequence $H_a(n)$ is eventually non-increasing ($H_a(n + 1) \le H_a(n)$) and $\sup_{n \ge 0} M_a(n) < \infty$ (with no Diophantine assumption). In particular, $\limsup_{n \to \infty} r_a(n) < 1$ implies $\sup_{n \ge 0} M_a(n) < \infty$.
+\item For any sequence $a$ of positive integers with $\limsup_{n \to \infty} r_a(n) > 1$, $\limsup_{n \to \infty} M_a(n) = +\infty$.
+\item At the boundary $\limsup_{n \to \infty} r_a(n) = 1$, there exists a strictly increasing sequence $a$ of positive integers satisfying both the $L^1$ and $L^2$ Diophantine divergence conditions for all real $\mu > 1$ with $\limsup_{n \to \infty} M_a(n) = +\infty$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[\leandecl{diophantine\_equivalence\_and\_compactness}{6292}]\label{the:1_5}
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For all $x \in \mathbb{R}$ and $\mu > 0$, $d(x, \mu \mathbb{Z}) = |x - \mu \, \mathrm{round}(x / \mu)| = \mu \|x / \mu\|$. Consequently, $\sum_{n=0}^{\infty} d(a_n, \mu \mathbb{Z}) = \infty$ for all $\mu > 1$ holds if and only if $\sum_{n=0}^{\infty} \|\theta a_n\| = \infty$ for all $\theta \in (0, 1)$, and is implied by the $L^2$ divergence condition $\sum_{n=0}^{\infty} d(a_n, \mu \mathbb{Z})^2 = \infty$ for all $\mu > 1$.
+\item If $\mu > 1$ satisfies $\sum_{n=0}^{\infty} d(a_n, \mu \mathbb{Z}) < \mu - 1$ and $\mathrm{round}(a_n / \mu)$ is odd for infinitely many $n$, then $M_a(n) \ge 2$ for infinitely many $n$.
+\item If $\sum_{n=0}^{\infty} d(a_n, \mu \mathbb{Z}) = \infty$ for all $\mu > 1$, then for every compact interval $[\mu_1, \mu_2] \subset (1, \infty)$ and every $C \in \mathbb{R}$, there exists $N_0$ such that $\inf_{\mu \in [\mu_1, \mu_2]} \sum_{i=0}^{n-1} d(a_i, \mu \mathbb{Z}) > C$ for all $n \ge N_0$.
+\end{enumerate}
+\end{theorem}
+
+Finally, we complement our negative resolution with three unconditional positive theorems: a combinatorial absorption theorem valid across the entire regime $\limsup_{n \to \infty} r_a(n) < 1$ (including $(c^*, 1)$) whenever $(a_n)$ contains coprime bounded terms (cf. hybrid exponential-type subset-sum results \cite{CFH16}), a quantitative discrete Fourier criterion isolating the exact minor-arc uniformity needed to rule out moving-scale escapes, and an unconditional solution for the sequence of prime numbers posed in \cite{Joh26}.
+
+\begin{theorem}[\leandecl{positive\_signed\_balance\_criteria}{6327}]\label{the:1_6}
+Let $a = (a_n)_{n \ge 0}$ be a sequence of positive integers.
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item (Coprime bounded terms under $\limsup r_a(n) < 1$.) Suppose $\limsup_{n \to \infty} r_a(n) < 1$ and there exists $K \in \mathbb{N}$ such that for every integer $d \ge 2$, infinitely many indices $n$ satisfy $a_n \le K$ and $d \nmid a_n$. Then there exists $g \in \mathbb{N}$ such that for all sufficiently large $n$, $[g, S_n - g] \subseteq P_a(n)$ and $M_a(n) = (S_n \bmod 2) \le 1$. In particular, every bounded sequence of positive integers satisfying $\sum_{n=0}^{\infty} d(a_n, \mu \mathbb{Z}) = \infty$ for all $\mu > 1$ has $\limsup_{n \to \infty} r_a(n) = 0$ and $M_a(n) = (S_n \bmod 2)$ eventually.
+\item (Discrete Fourier minor-arc criterion.) Fix $n \ge 1$ and write $A_n = \max_{0 \le j < n} a_j$ and $\sigma_n = \bigl(\sum_{j=0}^{n-1} a_j^2\bigr)^{1/2}$. If $2\pi \sigma_n \le S_n + 2$ and
+\[
+   \sum_{j=0}^{n-1} \|\theta a_j\|^2 > \frac{1}{4} \log(20 \sigma_n) \qquad \text{for all } \theta \in \left(\frac{1}{2 A_n}, \frac{1}{2}\right],
+   \]
+then $M_a(n) = (S_n \bmod 2) \le 1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[\leandecl{prime\_sequence\_signed\_balance}{6399}]\label{the:1_7}
+Let $p_0 < p_1 < p_2 < \cdots$ denote the sequence of prime numbers ($p_0 = 2, p_1 = 3, p_2 = 5, \ldots$) and $S_n = \sum_{i=0}^{n-1} p_i$. Then:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $\lim_{n \to \infty} p_n / S_n = 0$, and hence $\limsup_{n \to \infty} p_n / S_n = 0 < 1$;
+\item $\sum_{n=0}^{\infty} d(p_n, q\mathbb{Z}) = \infty$ for every rational number $q > 1$;
+\item every integer $u \in [7, S_n - 7]$ belongs to $P_p(n)$ for every $n \ge 0$;
+\item $M_p(1) = 2$, and $M_p(n) = (S_n \bmod 2) \le 1$ for every $n \ge 2$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Organization of the paper}
+
+Section 2 develops the foundational properties of lattice distances, compact-scale uniform divergence, gap-slack contraction, and the critical $\limsup = 1$ construction, proving Theorems 1.4 and 1.5. Section 3 constructs the moving-modulus sequence family and proves Theorem 1.2, thereby disproving Conjecture 1.1. Section 4 proves the unimodular hypercube-slab theorem and the periodic and even-core phase transition (Theorem 1.3). Section 5 proves the Brauer--Schur absorption theorem, the discrete Fourier criterion, and the prime-sequence theorem (Theorems 1.6 and 1.7), and closes with the discrepancy between Theorem 1.2 and Theorem 1.6(2) and open questions below $\sqrt{2} - 1$. Section 6 summarizes the Lean 4 formalization.
+
+\section{Diophantine Compactness and the Boundedness Dichotomy}\label{sec:compact}
+
+\subsection{Lattice distances and uniform divergence on compact scales}
+
+For any $x \in \mathbb{R}$, the nearest integer $\mathrm{round}(x)$ (with half-integers rounded away from zero) satisfies $|x - \mathrm{round}(x)| \le 1/2$, whereas for any integer $k \ne \mathrm{round}(x)$ the triangle inequality gives $1 \le |\mathrm{round}(x) - k| \le |x - \mathrm{round}(x)| + |x - k|$ and hence $|x - k| \ge 1/2 \ge |x - \mathrm{round}(x)|$. Thus $\|x\| = |x - \mathrm{round}(x)| \in [0, 1/2]$. Clearly $\|-x\| = \|x\|$, $\|x + m\| = \|x\|$ for $m \in \mathbb{Z}$, $\|x + y\| \le \|x\| + \|y\|$, $\|m x\| \le m \|x\|$ for $m \in \mathbb{N}$, and whenever $t \in \mathbb{N}$ satisfies $t \|x\| \le 1/2$, we have the exact linearity $\|t x\| = t \|x\|$. For any $\mu > 0$, factoring out $\mu$ gives
+
+\[
+d(x, \mu \mathbb{Z}) = \inf_{k \in \mathbb{Z}} \mu |x / \mu - k| = \mu \|x / \mu\| = |x - \mu \, \mathrm{round}(x / \mu)| \in [0, \mu / 2].
+\]
+
+\begin{proof}[Proof of Theorem 1.5]
+Part (1) follows from the bijection $\mu \in (1, \infty) \leftrightarrow \theta = 1/\mu \in (0, 1)$, under which $d(a_n, \mu \mathbb{Z}) = \mu \|\theta a_n\|$, together with the pointwise bound $d(a_n, \mu \mathbb{Z})^2 \le (\mu / 2) d(a_n, \mu \mathbb{Z})$, which implies that convergence of $\sum_n d(a_n, \mu \mathbb{Z})$ forces convergence of $\sum_n d(a_n, \mu \mathbb{Z})^2$.
+
+For part (2), write $q_i = \mathrm{round}(a_i / \mu)$. Given any $N \ge 0$, choose $m \ge N + 1$ with $q_m$ odd. Either $\sum_{i=0}^{m-1} q_i$ is already odd (set $n = m \ge N$) or it is even, in which case $\sum_{i=0}^{m} q_i$ is odd (set $n = m + 1 \ge N$). For any $\varepsilon \in \{-1, 1\}^n$, $\sum_{i=0}^{n-1} \varepsilon_i q_i \equiv \sum_{i=0}^{n-1} q_i \equiv 1 \pmod{2}$, so $\bigl|\sum_{i=0}^{n-1} \varepsilon_i q_i\bigr| \ge 1$. Decomposing $a_i = \mu q_i + (a_i - \mu q_i)$ with $|a_i - \mu q_i| = d(a_i, \mu \mathbb{Z})$ yields
+
+\[
+\left|\sum_{i=0}^{n-1} \varepsilon_i a_i\right| \ge \mu - \sum_{i=0}^{n-1} d(a_i, \mu \mathbb{Z}) \ge \mu - \sum_{k=0}^{\infty} d(a_k, \mu \mathbb{Z}) > 1.
+\]
+
+Since the left-hand side is an integer, it is at least $2$, so $M_a(n) \ge 2$.
+
+For part (3), we first check local Lipschitz continuity of $\mu \mapsto d(x, \mu \mathbb{Z})$ on $(0, \infty)$ for any $x \ge 0$. Given $\mu_1, \mu_2 > 0$, let $k = \mathrm{round}(x / \mu_1)$. Then $|x - \mu_1 k| = d(x, \mu_1 \mathbb{Z}) \le \mu_1 / 2$, so $\mu_1 |k| \le x + \mu_1 / 2$ and $|k| \le x / \mu_1 + 1/2 \le x / \min(\mu_1, \mu_2) + 1$. Since $d(x, \mu_2 \mathbb{Z}) \le |x - \mu_2 k| \le |x - \mu_1 k| + |k| |\mu_1 - \mu_2|$, we obtain $d(x, \mu_2 \mathbb{Z}) - d(x, \mu_1 \mathbb{Z}) \le (x / \min(\mu_1, \mu_2) + 1) |\mu_1 - \mu_2|$, and by symmetry
+
+\[
+|d(x, \mu_1 \mathbb{Z}) - d(x, \mu_2 \mathbb{Z})| \le \left(\frac{x}{\min(\mu_1, \mu_2)} + 1\right) |\mu_1 - \mu_2|.
+\]
+
+Hence each finite partial sum $F_n(\mu) = \sum_{i=0}^{n-1} d(a_i, \mu \mathbb{Z})$ is continuous on $(0, \infty)$ and pointwise non-decreasing in $n$. For every $\mu \in [\mu_1, \mu_2] \subset (1, \infty)$, divergence of $\sum_n d(a_n, \mu \mathbb{Z})$ yields $n(\mu)$ with $F_{n(\mu)}(\mu) > C$, and continuity yields an open neighborhood of $\mu$ in $(0, \infty)$ on which $F_{n(\mu)} > C$. By compactness of $[\mu_1, \mu_2]$, finitely many indices $m_1, \ldots, m_r$ suffice to cover $[\mu_1, \mu_2]$; taking $N_0 = \max_{1 \le s \le r} m_s$, monotonicity gives $F_n(\mu) \ge F_{m_s}(\mu) > C$ for all $n \ge N_0$ and all $\mu \in [\mu_1, \mu_2]$.
+\end{proof}
+
+\subsection{Gap-slack contraction and boundedness dichotomy}
+
+Recall that a finite set $P \subseteq \{0, \ldots, S\}$ containing $0$ and $S$ has \emph{gap slack at most $G$} if every integer $u \in [0, S]$ admits $p \in P$ with $p \le u \le p + G$. Note that $P_a(n)$ always satisfies this with $S = S_n$ and $G = S_n$, so $H_a(n) \in \mathbb{N}$ is well defined, and the recursion $P_a(n + 1) = P_a(n) \cup (P_a(n) + a_n)$ behaves monotonically under Brown-type steps \cite{Bro61}.
+
+\begin{lemma}[Gap-slack contraction and central interval persistence]\label{lem:2_1}
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item If $P \subseteq \{0, \ldots, S\}$ has gap slack at most $G$ and $x \le S + G + 1$, then $P \cup (P + x) \subseteq \{0, \ldots, S + x\}$ also has gap slack at most $G$. In particular, if $a_n \le S_n + 1$, then $H_a(n + 1) \le H_a(n)$.
+\item For every $n \ge 0$, $M_a(n) \le H_a(n) + 1$.
+\item If $[g, S_n - g] \subseteq P_a(n)$ and $a_n + 2g \le S_n + 1$, then $[g, S_{n+1} - g] \subseteq P_a(n + 1)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Clearly $0 \in P$, $S + x \in P + x$, and $P \cup (P + x) \subseteq \{0, \ldots, S + x\}$. Given $u \in [0, S + x]$: if $u \le S$, choose $p \in P$ with $p \le u \le p + G$; if $u > S$ and $u \ge x$, choose $p \in P$ with $p \le u - x \le p + G$, giving $p + x \in P + x$ and $p + x \le u \le (p + x) + G$; finally, if $S < u < x$, then $S \le u \le x - 1 \le S + G$ with $S \in P$.
+
+(2) Set $G = H_a(n)$ and let $p = \max \{r \in P_a(n) : r \le \lfloor S_n / 2 \rfloor\}$, which exists since $0 \in P_a(n)$. Choosing $r \in P_a(n)$ with $r \le \lfloor S_n / 2 \rfloor \le r + G$ gives $r \le p$, so $\lfloor S_n / 2 \rfloor \le p + G$. If $S_n - 2p \le G + 1$, then $S_n - 2p \in \Sigma_a(n)$ gives $M_a(n) \le S_n - 2p \le G + 1$. Otherwise $S_n - 2p \ge G + 2$, which implies $p + G + 1 \le S_n$ (since $p \le S_n / 2$ and $S_n \ge 2p + G + 2 \ge p + G + 1$, noting that if $p = 0$ then $S_n \ge G + 2 > G + 1$). Applying the gap-slack condition to $u = p + G + 1$ yields $q \in P_a(n)$ with $q \le p + G + 1 \le q + G$, hence $q \ge p + 1$. By maximality of $p$, $q > \lfloor S_n / 2 \rfloor$, so $2q > S_n - 1$, i.e., $2q \ge S_n$, while $2q - S_n \le 2(p + G + 1) - (2p + G + 2) = G < G + 1$. Thus $|S_n - 2q| \le G + 1$ with $S_n - 2q \in \Sigma_a(n)$.
+
+(3) Take $u \in [g, S_n + a_n - g]$. If $u \le S_n - g$, then $u \in P_a(n) \subseteq P_a(n + 1)$. If $u > S_n - g$, then $u - a_n \ge S_n - g + 1 - a_n \ge g$ (since $a_n + 2g \le S_n + 1$) and $u - a_n \le S_n - g$, so $u - a_n \in P_a(n)$ and $u \in P_a(n) + a_n \subseteq P_a(n + 1)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem 1.4]
+(1) Choose $N$ such that $a_n \le S_n + 1$ for all $n \ge N$. By Lemma 2.1(1), $H_a(n + 1) \le H_a(n)$ for all $n \ge N$, so $H_a(n) \le H_a(N)$ and by Lemma 2.1(2), $M_a(n) \le H_a(N) + 1$ for all $n \ge N$; taking $M = \max\bigl(H_a(N) + 1, \max_{n < N} M_a(n)\bigr)$ bounds $M_a(n)$ for all $n$. If $\limsup_{n \to \infty} r_a(n) < 1$ in $\overline{\mathbb{R}}$, there exists $c < 1$ such that $r_a(n) \le c$ eventually; if $a$ is identically $0$ then $a_n \le S_n + 1$ trivially, and otherwise $S_n > 0$ eventually, giving $a_n \le c S_n \le S_n < S_n + 1$ eventually.
+
+(2) If $\limsup_{n \to \infty} r_a(n) > 1$, choose a finite $y > 1$ with $r_a(n) > y$ infinitely often (taking $y = 2$ if the limit superior is $+\infty$). Since $S_n \ge n \to \infty$, for any $B \in \mathbb{N}$ there are infinitely many $n \ge 1$ with $r_a(n) > y$ and $(y - 1) S_n \ge B + 1$, so $a_n - S_n \ge B$. Every $z \in \Sigma_a(n + 1)$ has the form $z_0 \pm a_n$ with $|z_0| \le S_n$, giving $|z| \ge a_n - S_n \ge B$ and $M_a(n + 1) \ge B$.
+
+(3) Define $a_0 = 1$ and inductively, for each block $j \ge 0$ with running sum $\widetilde{S}_j = S_{3j+1}$ (so $\widetilde{S}_0 = 1$), set
+
+\[
+a_{3j+1} = \widetilde{S}_j + 1, \qquad a_{3j+2} = \widetilde{S}_j + 2, \qquad a_{3j+3} = 3\widetilde{S}_j + 3 + (j + 2).
+\]
+
+Then $S_{3j+3} = \widetilde{S}_j + (\widetilde{S}_j + 1) + (\widetilde{S}_j + 2) = 3\widetilde{S}_j + 3$, so $a_{3j+3} = S_{3j+3} + (j + 2)$ and $\widetilde{S}_{j+1} = 6\widetilde{S}_j + j + 8 \ge 3 \widetilde{S}_j$, giving $\widetilde{S}_j \ge 3^j$ and strict monotonicity $a_0 < a_1 < a_2 < \cdots$. At prefix length $n = 3j + 4$, every signed sum satisfies $|z| \ge a_{3j+3} - S_{3j+3} = j + 2$, so $M_a(3j + 4) \ge j + 2 \to \infty$. The three step ratios in block $j$ are $1 + 1/\widetilde{S}_j$, $(\widetilde{S}_j + 2)/(2\widetilde{S}_j + 1) \le 1$, and $1 + (j + 2)/(3\widetilde{S}_j + 3)$; since $(j + 2) / \widetilde{S}_j \le 2 (2/3)^j \to 0$, we have $\limsup_{n \to \infty} r_a(n) = 1$. Finally, for every $\theta \in (0, 1)$, $a_{3j+2} - a_{3j+1} = 1$ gives $\|\theta\| \le \|\theta a_{3j+2}\| + \|\theta a_{3j+1}\|$ and hence
+
+\[
+\|\theta a_{3j+1}\|^2 + \|\theta a_{3j+2}\|^2 \ge \frac{1}{2} \|\theta\|^2 > 0
+\]
+
+for every $j \ge 0$, so $\sum_{n=0}^{\infty} \|\theta a_n\|^2 = \infty$, establishing both $L^2$ and $L^1$ Diophantine divergence for all $\mu > 1$.
+\end{proof}
+
+\section{Moving-Scale Counterexamples Across $[\sqrt{2} - 1, 1]$}\label{sec:counter}
+
+\subsection{The stage-wise moving-modulus construction}
+
+Fix any real number $c \in [c^*, 1]$, where $c^* = \sqrt{2} - 1$ satisfies $(c^*)^2 + 2 c^* = 1$ and $0.414 < c^* < 0.415$, and fix any integer $B \ge 2$. Define the unified stage-ratio schedule and plateau lengths by
+
+\[
+c_j = \min\left(\max\left(c,\; c^* + \frac{1}{20(j + 1)}\right),\; 1 - \frac{1}{j + 4}\right), \qquad L_j = (B + 70)(j + 2) \qquad (j \ge 0).
+\]
+
+\begin{lemma}[Stage-ratio schedule estimates]\label{lem:3_1}
+For every $c \in [c^*, 1]$ and every $j \ge 0$, one has $0.414 < c^* < c_j < 1$, $\lim_{j \to \infty} c_j = c$, and
+
+\[
+c_j^2 + 2 c_j - 1 \ge \frac{1}{10(j + 1)}, \qquad 1 - c_j^2 \ge \frac{1}{j + 4}.
+\]
+\end{lemma}
+
+\begin{proof}
+Since $c^* + 1/(20(j + 1)) \le 0.415 + 0.05 = 0.465 < 0.75 \le 1 - 1/(j + 4)$, we have $c^* + \delta_j \le c_j \le 1 - 1/(j + 4)$ where $\delta_j = 1/(20(j + 1)) > 0$. Using $(c^*)^2 + 2 c^* = 1$ and $2 c^* + 2 > 2$, monotonicity of $t \mapsto t^2 + 2t - 1$ on $(0, \infty)$ yields
+
+\[
+c_j^2 + 2 c_j - 1 \ge (c^* + \delta_j)^2 + 2(c^* + \delta_j) - 1 = (2 c^* + 2) \delta_j + \delta_j^2 \ge 2 \delta_j = \frac{1}{10(j + 1)}.
+\]
+
+Likewise, $0 < c_j < 1$ implies $c_j^2 \le c_j$, so $1 - c_j^2 \ge 1 - c_j \ge 1/(j + 4)$. As $j \to \infty$, $c^* + \delta_j \to c^*$ and $1 - 1/(j + 4) \to 1$, so $c_j \to \min(\max(c, c^*), 1) = c$.
+\end{proof}
+
+We now construct $a = (a_n)_{n \ge 0}$ inductively in stages $j = 0, 1, 2, \ldots$, recording after stage $j$ the prefix length $N_j$, the prefix sum $\widehat{S}_j = S_{N_j}$, and the stage modulus $v_j$.
+
+\begin{itemize}[leftmargin=1.8em]
+\item \textbf{Stage $0$.} Set $v_0 = B$ and append the $1 + L_0$ strictly increasing integers
+\[
+  B,\; 2 B,\; 4 B,\; 6 B,\; \ldots,\; 2 L_0 B.
+  \]
+Thus $N_0 = 1 + L_0$ and $\widehat{S}_0 = (1 + L_0(L_0 + 1)) v_0$.
+
+\item \textbf{Stage $j + 1$ ($j \ge 0$).} Given $(N_j, \widehat{S}_j, v_j)$, define the transition integers
+\[
+  k_j = \left\lfloor \frac{c_j \bigl((1 + c_j) \widehat{S}_j - 2 v_j\bigr) - 1}{2 v_j} \right\rfloor, \qquad v_{j+1} = 2 k_j v_j + 1,
+  \]
+\[
+  m_j = \left\lceil \frac{v_{j+1} - c_j \widehat{S}_j}{2 v_j} \right\rceil, \qquad u_j = v_{j+1} - 2 m_j v_j.
+  \]
+Append first the eight transition terms
+\[
+  w_{j,0} = u_j, \qquad w_{j, r+1} = v_{j+1} + 2 r v_j \quad (r = 0, 1, 2, 3, 4, 5, 6),
+  \]
+and then the $L_{j+1}$ plateau terms
+\[
+  2 t v_{j+1} \qquad (t = 1, 2, \ldots, L_{j+1}),
+  \]
+so $N_{j+1} = N_j + 8 + L_{j+1}$ and $\widehat{S}_{j+1} = \widehat{S}_j + u_j + 7 v_{j+1} + 42 v_j + L_{j+1}(L_{j+1} + 1) v_{j+1}$.
+\end{itemize}
+
+\begin{lemma}[Transition geometry, monotonicity, and step ratios]\label{lem:3_2}
+For every $j \ge 0$, one has $v_j \ge B$ and $L_j(L_j + 1) v_j \le \widehat{S}_j \le (L_j(L_j + 1) + 12) v_j$, together with:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $100 \le k_j \le 2 L_j^2$, $v_{j+1} \ge 200 v_j$, and $1 \le m_j \le L_j(L_j + 1)/2 - 6$;
+\item $2 L_j v_j < u_j < v_{j+1}$, $c_j \widehat{S}_j - 2 v_j < u_j \le c_j \widehat{S}_j$, and $v_{j+1} \le c_j (\widehat{S}_j + u_j)$;
+\item the Archimedean separation inequality $u_j + v_{j+1} \ge \widehat{S}_j + 42 v_j + B$;
+\item strict monotonicity $a_n < a_{n+1}$ for all $n \ge 0$, and the step-ratio bound $r_a(n) \le c_j$ for all $N_j \le n < N_{j+1}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We verify the bounds on $(\widehat{S}_j, v_j)$ and (1)--(3) simultaneously by induction on $j$. For $j = 0$, $v_0 = B$ and $\widehat{S}_0 = (L_0(L_0 + 1) + 1) v_0$ lies in the stated range. Assume the range holds at $j$, and note $L_j = (B + 70)(j + 2) \ge 144$, so $\widehat{S}_j \ge L_j^2 v_j \ge 20736 v_j$. Using $0.414 < c_j < 1$, the numerator $c_j((1 + c_j)\widehat{S}_j - 2 v_j) - 1$ is at least $400 v_j$ and strictly less than $2 \widehat{S}_j \le 4 L_j^2 v_j$, giving $100 \le k_j \le 2 L_j^2$, $v_{j+1} = 2 k_j v_j + 1 \ge 200 v_j$, and
+
+\[
+c_j\bigl((1 + c_j)\widehat{S}_j - 2 v_j\bigr) - 2 v_j < v_{j+1} \le c_j\bigl((1 + c_j)\widehat{S}_j - 2 v_j\bigr).
+\]
+
+Subtracting $c_j \widehat{S}_j$ gives $v_{j+1} - c_j \widehat{S}_j > c_j^2 \widehat{S}_j - (2 c_j + 2) v_j > 2 v_j$ (since $c_j^2 > 0.17$), so $m_j \ge 1$, while $2 m_j v_j < v_{j+1} - c_j \widehat{S}_j + 2 v_j < v_{j+1}$, so $u_j = v_{j+1} - 2 m_j v_j$ satisfies $c_j \widehat{S}_j - 2 v_j < u_j \le c_j \widehat{S}_j$ and $u_j < v_{j+1}$. Moreover, $2 m_j < c_j^2 (L_j(L_j + 1) + 12) + 2 \le L_j(L_j + 1) - (1 - c_j^2) L_j^2 + 14$; by Lemma 3.1, $(1 - c_j^2) L_j^2 \ge 72^2 (j + 2)^2 / (j + 4) \ge 72^2 \cdot (4/5) > 26$, so $2(m_j + 6) \le L_j(L_j + 1)$, which gives $m_j + 6 \le L_j(L_j + 1)/2$ since $L_j(L_j + 1)$ is even. From $u_j > c_j \widehat{S}_j - 2 v_j$ and the upper bound on $v_{j+1}$ we obtain $v_{j+1} \le c_j (\widehat{S}_j + c_j \widehat{S}_j - 2 v_j) < c_j (\widehat{S}_j + u_j)$, as well as $u_j > 0.414 L_j^2 v_j - 2 v_j > 2 L_j v_j$ since $L_j \ge 144$.
+
+For (3), adding the lower bounds on $u_j$ and $v_{j+1}$ gives
+
+\[
+u_j + v_{j+1} > (c_j^2 + 2 c_j) \widehat{S}_j - (4 + 2 c_j) v_j > \widehat{S}_j + (c_j^2 + 2 c_j - 1) \widehat{S}_j - 6 v_j.
+\]
+
+By Lemma 3.1 and $\widehat{S}_j \ge L_j^2 v_j$,
+
+\[
+(c_j^2 + 2 c_j - 1) \widehat{S}_j \ge \frac{(B + 70)^2 (j + 2)^2}{10(j + 1)} v_j \ge (60 + B) v_j \ge 60 v_j + B,
+\]
+
+whence $u_j + v_{j+1} \ge \widehat{S}_j + 54 v_j + B > \widehat{S}_j + 42 v_j + B$. Also $v_{j+1} \ge \widehat{S}_j / 2$ and $u_j \le \widehat{S}_j$, so $\widehat{S}_j + u_j \le 2 \widehat{S}_j \le 4 v_{j+1}$, and since $42 v_j \le v_{j+1}$ (as $v_{j+1} \ge 200 v_j$) we obtain $\widehat{S}_j + u_j + 7 v_{j+1} + 42 v_j \le 12 v_{j+1}$ and hence $\widehat{S}_{j+1} \le (L_{j+1}(L_{j+1} + 1) + 12) v_{j+1}$, closing the induction.
+
+For (4), strict monotonicity holds within stage $0$ ($B < 2B < 4B < \cdots < 2 L_0 B$), across each stage boundary ($2 L_j v_j < u_j$), along the eight transition terms ($u_j < v_{j+1} < v_{j+1} + 2 v_j < \cdots < v_{j+1} + 12 v_j$), and from $w_{j,7}$ into the plateau ($v_{j+1} + 12 v_j < 2 v_{j+1} < 4 v_{j+1} < \cdots$, as $v_{j+1} \ge 200 v_j$). For the step ratios on $[N_j, N_{j+1})$: at $n = N_j$, $u_j / \widehat{S}_j \le c_j$; at $n = N_j + 1 + r$ ($0 \le r \le 6$), the preceding sum is at least $\widehat{S}_j + u_j + r v_{j+1}$, and $v_{j+1} + 2 r v_j \le c_j(\widehat{S}_j + u_j + r v_{j+1})$ since $v_{j+1} \le c_j(\widehat{S}_j + u_j)$ and $2 v_j \le c_j v_{j+1}$; at $n = N_j + 8 + i$ ($0 \le i < L_{j+1}$), the preceding sum is at least $\widehat{S}_j + u_j + (7 + i(i + 1)) v_{j+1}$, and multiplying by $c_j$ gives at least $\bigl(1 + c_j(7 + i(i + 1))\bigr) v_{j+1} \ge \bigl(1 + 0.4(7 + i(i + 1))\bigr) v_{j+1} = \bigl(2(i + 1) + 0.4(i - 2)^2 + 0.2\bigr) v_{j+1} > 2(i + 1) v_{j+1}$.
+\end{proof}
+
+\subsection{Periodic exclusion invariant and exact plateau attainment}
+
+By induction on $t \ge 0$, the subset sums of $\{1, 2, \ldots, t\}$ are precisely the integers in $\{0, 1, \ldots, t(t + 1)/2\}$, so the signed sums of $(2, 4, \ldots, 2t)$ are precisely the integers $2r$ with $|r| \le T_t = t(t + 1)/2$ and $r \equiv T_t \pmod{2}$. In particular, $(2, 4, \ldots, 2t)$ always admits a signed sum equal to $0$ (when $T_t$ is even) or $-2$ (when $T_t$ is odd).
+
+\begin{proposition}[Periodic lattice exclusion]\label{pro:3_3}
+Set $T^{(j)} = L_j(L_j + 1)/2$. For every stage $j \ge 0$:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item for all $q \in \mathbb{Z}$ and all $z \in \Sigma_a(N_j)$, $|z - 2 q v_j| \ge B$;
+\item for every integer $d$ with $0 \le d \le T^{(j)} - 1$, there exists $z \in \Sigma_a(N_j)$ such that $|z + 2 d v_j| = B$;
+\item at $j = 0$, $M_a(1 + t) = B$ for every $0 \le t \le L_0$; and at $j = j' + 1$, $M_a(N_{j'} + 8 + t) = B$ for every $0 \le t \le L_{j'+1}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+We induct on $j$. For $j = 0$, every $z \in \Sigma_a(1 + t)$ ($0 \le t \le L_0$) has the form $(\pm 1 + 2R) B = (2r + 1) B$ with $r \in \mathbb{Z}$, so $|z - 2 q B| = |2(r - q) + 1| B \ge B$ for all $q \in \mathbb{Z}$. For (2), given $0 \le d \le T^{(0)} - 1$, one of $-d$ and $-(d + 1)$ has the same parity as $T^{(0)}$ and both have absolute value at most $T^{(0)}$; signing $(2B, \ldots, 2 L_0 B)$ to $-2 d B$ or $-2(d + 1) B$ and choosing $+B$ on $a_0$ produces $z \in \Sigma_a(N_0)$ with $z + 2 d B = +B$ or $-B$. Similarly, signing $(2B, \ldots, 2tB)$ to $0$ or $-2B$ with $+B$ on $a_0$ yields $\pm B \in \Sigma_a(1 + t)$, so $M_a(1 + t) = B$.
+
+Now assume (1) and (2) hold at stage $j$, and consider stage $j + 1$. Each of the eight transition elements has the form
+
+\[
+a_{N_j + r} = v_{j+1} + 2 d_r v_j \qquad (0 \le r \le 7), \qquad (d_0, d_1, \ldots, d_7) = (-m_j, 0, 1, 2, 3, 4, 5, 6),
+\]
+
+with $\sum_{r=0}^{7} |d_r| = m_j + 21$. For any $0 \le t \le L_{j+1}$, any $q \in \mathbb{Z}$, and any $z \in \Sigma_a(N_j + 8 + t)$, decompose $z = z_0 + z_1 + z_2$ where $z_0 \in \Sigma_a(N_j)$ satisfies $|z_0| \le \widehat{S}_j$, $z_1 = \sum_{r=0}^{7} \varepsilon_r a_{N_j + r} = e v_{j+1} + 2 D v_j$ where $e = \sum_{r=0}^{7} \varepsilon_r$ is even and $|D| = \bigl|\sum_{r=0}^{7} \varepsilon_r d_r\bigr| \le m_j + 21$, and $z_2 = 2 R v_{j+1}$ ($R \in \mathbb{Z}$). Setting the even integer $s = e + 2R - 2q$, we have
+
+\[
+z - 2 q v_{j+1} = z_0 + s v_{j+1} + 2 D v_j.
+\]
+
+\begin{itemize}[leftmargin=1.8em]
+\item If $s = 0$, then $|z - 2 q v_{j+1}| = |z_0 - 2(-D) v_j| \ge B$ directly by the inductive hypothesis (1) at stage $j$.
+\item If $s \ne 0$, then $|s| \ge 2$ since $s$ is even. Combining $|z_0| \le \widehat{S}_j$, $|2 D v_j| \le (2 m_j + 42) v_j$, the identity $2 v_{j+1} - 2 m_j v_j = u_j + v_{j+1}$, and Lemma 3.2(3) gives
+\[
+  |z - 2 q v_{j+1}| \ge 2 v_{j+1} - (2 m_j + 42) v_j - \widehat{S}_j = (u_j + v_{j+1}) - 42 v_j - \widehat{S}_j \ge B.
+  \]
+\end{itemize}
+
+Setting $t = L_{j+1}$ establishes (1) at stage $j + 1$, and setting $q = 0$ shows $M_a(N_j + 8 + t) \ge B$ for every $0 \le t \le L_{j+1}$.
+
+To prove the matching upper bounds in (2) and (3), define the two explicit sign vectors in $\{-1, 1\}^8$:
+
+\[
+\varepsilon^{(0)} = (-1, 1, 1, -1, -1, 1, -1, 1), \qquad \varepsilon^{(2)} = (-1, 1, 1, 1, -1, 1, -1, 1).
+\]
+
+Direct summation gives $\sum_{r=0}^{7} \varepsilon^{(0)}_r = 0$ with $\sum_{r=0}^{7} \varepsilon^{(0)}_r d_r = m_j + 1$, and $\sum_{r=0}^{7} \varepsilon^{(2)}_r = 2$ with $\sum_{r=0}^{7} \varepsilon^{(2)}_r d_r = m_j + 5$, so their transition signed sums are $2(m_j + 1) v_j$ and $2 v_{j+1} + 2(m_j + 5) v_j$ respectively. By Lemma 3.2(1), both $(m_j + 1) + 1$ and $(m_j + 5) + 1$ are at most $m_j + 6 \le T^{(j)}$, so the inductive hypothesis (2) yields $z_0', z_0'' \in \Sigma_a(N_j)$ with $|z_0' + 2(m_j + 1) v_j| = B$ and $|z_0'' + 2(m_j + 5) v_j| = B$. For any $0 \le t \le L_{j+1}$, pairing $(z_0', \varepsilon^{(0)})$ with a plateau signing of sum $0$ (if $T_t$ is even) or pairing $(z_0'', \varepsilon^{(2)})$ with a plateau signing of sum $-2 v_{j+1}$ (if $T_t$ is odd) cancels the $v_{j+1}$ term completely and produces an element of $\Sigma_a(N_j + 8 + t)$ of absolute value $B$, proving $M_a(N_j + 8 + t) = B$. Likewise, at $t = L_{j+1}$ and any $0 \le d \le T^{(j+1)} - 1$, pairing $(z_0', \varepsilon^{(0)})$ with plateau sum $-2 d v_{j+1}$ (if $d \equiv T^{(j+1)} \pmod{2}$) or $(z_0'', \varepsilon^{(2)})$ with plateau sum $-2(d + 1) v_{j+1}$ (otherwise) produces $z \in \Sigma_a(N_{j+1})$ with $|z + 2 d v_{j+1}| = B$.
+\end{proof}
+
+\subsection{Combined stage $L^2$ divergence and completion of Theorem 1.2}
+
+\begin{lemma}[Uniform combined stage $L^2$ lower bound]\label{lem:3_4}
+Let $\theta \in (0, 1)$, and let $L \ge 1, v, v', k \in \mathbb{N}$ satisfy $k \le 2 L^2$ and $v' = 2 k v + 1$. Then
+
+\[
+\|\theta v'\|^2 + \sum_{t=1}^{L} \|2 t \theta v\|^2 \ge \frac{\|\theta\|^2}{48 L}.
+\]
+\end{lemma}
+
+\begin{proof}
+Set $\delta = \|\theta\| \in (0, 1/2]$, $\alpha = \|2 \theta v\| \ge 0$, and $\beta = \|\theta v'\| \ge 0$. From $\theta = \theta v' - k (2 \theta v)$, subadditivity and $k \le 2 L^2$ yield
+
+\[
+\delta \le \beta + \|k (2 \theta v)\| \le \beta + k \alpha \le \beta + 2 L^2 \alpha.
+\]
+
+We distinguish three exhaustive cases (noting that the case $2 \theta v \in \mathbb{Z}$, such as $\theta = 1/2$, falls immediately into the first case with $\alpha = 0$ and $\beta = \delta$):
+
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Case 1:} $\beta \ge \delta / 2$. Then $\|\theta v'\|^2 = \beta^2 \ge \delta^2 / 4 \ge \delta^2 / (48 L)$ since $L \ge 1$.
+\item \emph{Case 2:} $\beta < \delta / 2$ and $L \alpha \le 1/2$. Then $2 L^2 \alpha \ge \delta / 2$, so $\alpha \ge \delta / (4 L^2)$. Since $t \alpha \le L \alpha \le 1/2$ for every $1 \le t \le L$, we have $\|2 t \theta v\| = t \alpha$, and using $\sum_{t=1}^{L} t^2 \ge L^3 / 3$ gives
+\[
+  \sum_{t=1}^{L} \|2 t \theta v\|^2 = \alpha^2 \sum_{t=1}^{L} t^2 \ge \frac{\delta^2}{16 L^4} \cdot \frac{L^3}{3} = \frac{\delta^2}{48 L}.
+  \]
+\item \emph{Case 3:} $\beta < \delta / 2$ and $L \alpha > 1/2$. Here $\alpha > 0$. If $\alpha \ge 1/4$, the single term $t = 1 \le L$ contributes $\alpha^2 \ge 1/16 \ge \delta^2 / 4 \ge \delta^2 / (48 L)$ since $\delta \le 1/2$. If $0 < \alpha < 1/4$, set $t_0 = \lfloor 1 / (4\alpha) \rfloor + 1$; then $1/4 < t_0 \alpha = \lfloor 1/(4\alpha) \rfloor \alpha + \alpha \le 1/4 + \alpha < 1/2 < L \alpha$, so $1 \le t_0 \le L$ and $\|2 t_0 \theta v\|^2 = (t_0 \alpha)^2 > 1/16 \ge \delta^2 / (48 L)$.
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of Theorem 1.2]
+Let $a$ be the sequence constructed in Section 3.1. Strict monotonicity and positivity hold by Lemma 3.2(4) (with $a_0 = B \ge 2$).
+
+For $L^2$ divergence (which implies $L^1$ divergence by Theorem 1.5(1)), suppose for contradiction that $\sum_{n=0}^{\infty} \|\theta a_n\|^2 < \infty$ for some $\theta \in (0, 1)$. Since the transition indices $n = N_j + 1$ (where $a_{N_j + 1} = v_{j+1}$) are pairwise distinct and the plateau index blocks (where $a_n$ runs over $2 t v_j$ for $1 \le t \le L_j$) are pairwise disjoint across $j \ge 0$, summing them yields convergence of $\sum_{j=0}^{\infty} \bigl(\|\theta v_{j+1}\|^2 + \sum_{t=1}^{L_j} \|2 t \theta v_j\|^2\bigr)$. By Lemma 3.2(1) and Lemma 3.4, the $j$-th term is at least
+
+\[
+\frac{\|\theta\|^2}{48 L_j} = \frac{\|\theta\|^2}{48(B + 70)} \cdot \frac{1}{j + 2},
+\]
+
+contradicting the divergence of the harmonic series $\sum_{j=0}^{\infty} 1/(j + 2)$ since $\|\theta\| > 0$.
+
+For the exact step-ratio limit superior, given any $\varepsilon > 0$, choose $J$ such that $c_j < c + \varepsilon$ for all $j \ge J$ (Lemma 3.1); then $r_a(n) \le c + \varepsilon$ for all $n \ge N_J$ by Lemma 3.2(4), so $\limsup_{n \to \infty} r_a(n) \le c$. Conversely, at $n = N_j$, Lemma 3.2(2) and $\widehat{S}_j \ge L_j(L_j + 1) v_j \ge (j + 2) v_j$ give $0 \le c_j - r_a(N_j) \le 2 v_j / \widehat{S}_j \le 2 / (j + 2) \to 0$, so $r_a(N_j) \to c$ and $\limsup_{n \to \infty} r_a(n) = c$.
+
+Finally, by Proposition 3.3(3), the only prefix lengths $n \ge 1$ that can fail to satisfy $M_a(n) = B$ are the seven interior transition lengths $N_j + 1, \ldots, N_j + 7$ in each stage $j + 1$ ($j \ge 0$). Thus for every $N \le N_j$, the number of indices $n \in \{1, \ldots, N\}$ with $M_a(n) \ne B$ is at most $7j$, while $N_j \ge (j + 1)^2$ by induction ($N_0 = 1 + 2(B + 70) \ge 1$ and $N_{j+1} = N_j + 8 + (B + 70)(j + 3) \ge (j + 2)^2$). For any $N \ge N_0$, selecting the unique $j \ge 0$ with $N_j \le N < N_{j+1}$ gives $j + 1 \le \sqrt{N}$ and hence
+
+\[
+0 \le 1 - \frac{\bigl|\{n \in \{1, \ldots, N\} : M_a(n) = B\}\bigr|}{N} \le \frac{7(j + 1)}{N} \le \frac{7}{\sqrt{N}} \longrightarrow 0
+\]
+
+as $N \to \infty$. In particular, $M_a(n) = B$ for infinitely many $n$. Specializing to $c = c^* = \sqrt{2} - 1 < 1$ and $B = 2$ yields a counterexample to Conjecture 1.1.
+\end{proof}
+
+\section{The Unimodular Hypercube-Slab Threshold and Periodic Phase Transition}\label{sec:slab}
+
+\subsection{Proof of the unimodular hypercube-slab theorem}
+
+We first record the standard backward greedy signing lemma: if $u \in \mathbb{R}^k$ is $1$-admissible (i.e., $0 \le u_i \le 1 + \sum_{j < i} u_j$ for all $i < k$) and $|t| \le 1 + \sum_{i < k} u_i$, then $F_k(u, t)$ is nonempty. Indeed, $k = 0$ is immediate, and for $k + 1$ setting $T' = 1 + \sum_{i < k} u_i$, choosing $\sigma = +1$ if $t \ge 0$ and $\sigma = -1$ if $t < 0$ ensures $|t - \sigma u_k| \le \max(|t| - u_k, u_k) \le T'$ since $0 \le u_k \le T'$ and $|t| \le T' + u_k$, allowing induction on $k$.
+
+\begin{proof}[Proof of Theorem 1.3(1)--(2)]
+(1) We prove by induction on $k \ge 0$ that for every $c^*$-admissible $u \in \mathbb{R}^k$ and every $t \in \mathbb{R}$ with $|t| \le c^* \bigl(1 + \sum_{i < k} u_i\bigr)$, $F_k(u, t)$ is nonempty and its pairwise differences generate $(2\mathbb{Z})^k$. For $k = 0$, $|t| \le c^* < 1$, so the empty tuple lies in $F_0(u, t)$ and $(2\mathbb{Z})^0 = \{0\}$.
+
+For the step from $k$ to $k + 1$, write $u' = (u_0, \ldots, u_{k-1})$, $T' = 1 + \sum_{i < k} u_i \ge 1$, and assume $|t| \le c^*(T' + u_k)$ with $0 \le u_k \le c^* T'$. Put $\sigma = +1$ if $t \ge 0$ and $\sigma = -1$ if $t < 0$.
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{Safe slice ($\varepsilon_k = \sigma$):} If $t \ge 0$, then $-c^* T' \le -u_k \le t - u_k \le c^*(T' + u_k) - u_k = c^* T' - (1 - c^*) u_k \le c^* T'$ since $c^* < 1$; the case $t < 0$ is symmetric. Thus $|t - \sigma u_k| \le c^* T'$. By the induction hypothesis, $F_k(u', t - \sigma u_k)$ contains some $\varepsilon^{(0)}$ and its pairwise differences generate $(2\mathbb{Z})^k$. Appending $\sigma$ embeds every $\eta \in F_k(u', t - \sigma u_k)$ into $F_{k+1}(u, t)$, so the difference subgroup $H = \langle F_{k+1}(u, t) - F_{k+1}(u, t) \rangle_{\mathbb{Z}}$ contains $(\delta', 0)$ for every $\delta' \in (2\mathbb{Z})^k$.
+\item \emph{Opposite slice ($\varepsilon_k = -\sigma$):} Using $0 \le u_k \le c^* T'$ and the defining relation $(c^*)^2 + 2 c^* = 1$, we have
+\[
+   |t + \sigma u_k| = |t| + u_k \le c^*(T' + u_k) + u_k = c^* T' + (1 + c^*) u_k \le \bigl((c^*)^2 + 2 c^*\bigr) T' = T'.
+   \]
+Since $u'$ is $c^*$-admissible and $c^* < 1$, the backward greedy lemma furnishes a vector $\varepsilon^{(1)} \in F_k(u', t + \sigma u_k)$, so $(\varepsilon^{(1)}, -\sigma) \in F_{k+1}(u, t)$.
+\end{enumerate}
+
+Now $(\varepsilon^{(0)}, \sigma) - (\varepsilon^{(1)}, -\sigma) = (\varepsilon^{(0)} - \varepsilon^{(1)}, 2\sigma) \in H$. Because $\varepsilon^{(0)} - \varepsilon^{(1)} \in (2\mathbb{Z})^k$, subtracting $(\varepsilon^{(0)} - \varepsilon^{(1)}, 0) \in H$ gives $(0, \ldots, 0, 2\sigma) \in H$, and hence $(0, \ldots, 0, 2) \in H$ since $\sigma = \pm 1$. Together with $(2\mathbb{Z})^k \times \{0\} \subseteq H$, this proves $(2\mathbb{Z})^{k+1} \subseteq H$; the reverse inclusion holds since $\varepsilon_i \equiv 1 \pmod{2}$ for every sign vector.
+
+Setting $t = 0$ (which satisfies $0 \le c^*(1 + \sum_{i < k} u_i)$), pick $\varepsilon_* \in F_k(u, 0)$. For any $\varepsilon \in \{-1, 1\}^k$, $\varepsilon - \varepsilon_* \in (2\mathbb{Z})^k$ lies in $\langle F_k(u, 0) - F_k(u, 0) \rangle_{\mathbb{Z}} \subseteq \langle F_k(u, 0) \rangle_{\mathbb{Z}}$, so $\varepsilon = (\varepsilon - \varepsilon_*) + \varepsilon_* \in \langle F_k(u, 0) \rangle_{\mathbb{Z}}$. Finally, if $\varphi(x) = \sum_{i=0}^{k-1} x_i g_i \in G$ equals $g_*$ on $F_k(u, 0)$, then $\varphi$ vanishes on every difference $\varepsilon^{(1)} - \varepsilon^{(2)}$ and hence on all of $(2\mathbb{Z})^k$; evaluating $\varphi$ at $2 e_i \in (2\mathbb{Z})^k$ gives $2 g_i = 0$.
+
+(2) Given $c > c^*$, set $c_0 = \min(c, 1/2) \in (c^*, 1/2]$ and $u = (c_0, c_0(1 + c_0))$. Both coordinates are strictly positive and $u$ is $c_0$-admissible, hence $c$-admissible. Since $u_0 + u_1 = c_0^2 + 2 c_0 > (c^*)^2 + 2 c^* = 1$ while $|u_0 - u_1| = c_0^2 \le 1/4 < 1$, we have $F_2(u, 0) = \{(1, -1), (-1, 1)\}$. The homomorphism $(x_0, x_1) \mapsto x_0 + x_1$ vanishes on $F_2(u, 0)$ and hence on $\langle F_2(u, 0) \rangle_{\mathbb{Z}}$, whereas its value at $(2, 0)$ is $2 \ne 0$.
+\end{proof}
+
+\subsection{Single-class periodic collapse and even subset-sum cores}
+
+\begin{proof}[Proof of Theorem 1.3(3)--(4)]
+(3) Fix $m \ge N$ with $M_a(m) \ge 2$, write $m = N + k$, and define $u_i = a_{N+i} / S_N > 0$ for $0 \le i < k$ (noting $S_N \ge a_0 \ge 1$). For each $i < k$, $S_{N+i} = S_N + \sum_{j < i} a_{N+j}$, so $r_a(N + i) \le c^*$ says precisely that $u$ is $c^*$-admissible. Set $r_0 = (S_m \bmod 2) \in \{0, 1\}$. For any $\varepsilon \in F_k(u, 0)$, the tail signed sum $W(\varepsilon) = \sum_{i=0}^{k-1} \varepsilon_i a_{N+i}$ satisfies $|W(\varepsilon)| \le S_N$ and $r_0 - W(\varepsilon) \equiv S_m - (S_m - S_N) = S_N \pmod{2}$. We claim that $2d \mid (r_0 - W(\varepsilon))$. Otherwise:
+
+\begin{itemize}[leftmargin=1.8em]
+\item if $|r_0 - W(\varepsilon)| \le S_N$, the single-class hypothesis puts $r_0 - W(\varepsilon) \in \Sigma_a(N)$, whence $r_0 = (r_0 - W(\varepsilon)) + W(\varepsilon) \in \Sigma_a(m)$ and $M_a(m) \le r_0 \le 1$, a contradiction;
+\item if $|r_0 - W(\varepsilon)| > S_N$, then necessarily $r_0 = 1$ and $W(\varepsilon) = -S_N$, which gives $1 + S_N \equiv S_N \pmod{2}$, an impossibility.
+\end{itemize}
+
+Hence $\sum_{i=0}^{k-1} \varepsilon_i (a_{N+i} \bmod 2d) = (r_0 \bmod 2d)$ in $G = \mathbb{Z} / 2d\mathbb{Z}$ for every $\varepsilon \in F_k(u, 0)$. By Theorem 1.3(1), $2 a_{N+i} \equiv 0 \pmod{2d}$, i.e., $d \mid a_{N+i}$, for every $0 \le i < k$. If $\sum_{n=0}^{\infty} d(a_n, d\mathbb{Z}) = \infty$, there exists $n_0 \ge N$ with $d \nmid a_{n_0}$ (otherwise the tail of the series vanishes identically), and then $M_a(m) \le 1$---hence $M_a(m) = (S_m \bmod 2)$---for every $m \ge n_0 + 1$.
+
+(4) Suppose $0 \le c < c^*$, so $\eta = 1 - c^2 - 2c > 0$, and $2g + 2 \le \eta S_N$. Because $\sum_{n=0}^{\infty} d(a_n, 2\mathbb{Z}) = \infty$, there is a least $k_0 \ge 0$ such that $a_{N+k_0}$ is odd. For each $0 \le j < k_0$, $a_{N+j}$ is even and $a_{N+j} + 2g \le c S_{N+j} + (1 - c) S_{N+j} = S_{N+j}$ (since $\eta \le 1 - c$ and $S_{N+j} \ge S_N$), so by induction $P_a(N + j)$ contains every even integer in $[g, S_{N+j} - g]$ for all $0 \le j \le k_0$. Put $m = N + k_0$ and $g' = g + a_m$. Given any integer $u \in [g', S_{m+1} - g'] = [g + a_m, S_m - g]$: if $u$ is even then $u \in P_a(m) \subseteq P_a(m + 1)$; if $u$ is odd then $u - a_m \in [g, S_m - g]$ is even (as $a_m$ is odd), so $u - a_m \in P_a(m)$ and $u \in P_a(m + 1)$. Thus $[g', S_{m+1} - g'] \subseteq P_a(m + 1)$. Moreover, using $a_m \le c S_m$ and $2g \le (1 - c^2 - 2c) S_m$, we compute
+
+\[
+(1 - c) S_{m+1} - 2g' = (1 - c)(S_m + a_m) - 2g - 2 a_m = (1 - c) S_m - (1 + c) a_m - 2g \ge (1 - c^2 - 2c) S_m - 2g \ge 0.
+\]
+
+Consequently, for every $n \ge m + 1$, monotonicity $S_n \ge S_{m+1}$ gives $2g' \le (1 - c) S_n$ and hence $a_n + 2g' \le c S_n + (1 - c) S_n = S_n < S_n + 1$. Repeated application of Lemma 2.1(3) yields $[g', S_n - g'] \subseteq P_a(n)$ for all $n \ge m + 1$, and once $S_n \ge 2g' + 2$ we have $\lfloor S_n / 2 \rfloor \in [g', S_n - g'] \subseteq P_a(n)$ and $M_a(n) = (S_n \bmod 2)$.
+
+Conversely, consider the sequence $a$ of Theorem 1.2 at $c = c^*$ and $B = 2$, and set $N = N_0 = 1 + L_0$. Its first $N$ terms are $2, 4, 8, 12, \ldots, 4 L_0$, with sum $S_N = 2 + 2 L_0(L_0 + 1) \equiv 2 \pmod{4}$. Since the subset sums of $\{1, \ldots, L_0\}$ cover $\{0, \ldots, L_0(L_0 + 1)/2\}$, combining $4 \sum_{i \in I} (i + 1)$ with either $0$ or $a_0 = 2$ realizes every even integer $u \in [0, S_N]$ in $P_a(N)$. Hence for every even $z \in [-S_N, S_N]$ with $4 \nmid z$, we have $z \equiv 2 \equiv S_N \pmod{4}$, so $u = (S_N - z)/2 \in [0, S_N]$ is even and $z = S_N - 2u \in \Sigma_a(N)$. Nevertheless $\limsup_{n \to \infty} r_a(n) = c^*$ and $M_a(n) = 2$ on a set of density $1$.
+\end{proof}
+
+\section{Positive Signed-Balance Theorems and the Prime Sequence}\label{sec:positive}
+
+\subsection{Frobenius absorption for sequences with coprime bounded terms}
+
+For any index subset $A \subseteq \mathbb{N}$ (finite), write $P_a(A) = \bigl\{\sum_{i \in I} a_i : I \subseteq A\bigr\}$, so $P_a(A \sqcup B) = P_a(A) + P_a(B)$. We begin with a self-contained form of the classical Brauer--Schur theorem on the Frobenius coin problem \cite{Bra42}.
+
+\begin{lemma}[Frobenius threshold]\label{lem:5_1}
+Let $I \subset \mathbb{N}_{>0}$ be a nonempty finite set with $\gcd(I) = 1$, and let $v_0 = \max(I)$ and $F = v_0 \sum_{w \in I \setminus \{v_0\}} w$. Then every integer $m \ge F$ admits nonnegative integers $(c_v)_{v \in I}$ such that $\sum_{v \in I} c_v v = m$.
+\end{lemma}
+
+\begin{proof}
+By iterated B\'ezout identities, there exist integers $(z_v)_{v \in I}$ with $\sum_{v \in I} z_v v = 1$. Given $m \ge F$, for each $w \in I \setminus \{v_0\}$ let $c_w \in \{0, \ldots, v_0 - 1\}$ be the least nonnegative residue of $m z_w$ modulo $v_0$. Then $\sum_{w \ne v_0} c_w w \le v_0 \sum_{w \ne v_0} w = F \le m$, and
+
+\[
+m - \sum_{w \in I \setminus \{v_0\}} c_w w = m z_{v_0} v_0 + \sum_{w \in I \setminus \{v_0\}} (m z_w - c_w) w \equiv 0 \pmod{v_0},
+\]
+
+so $c_{v_0} = \bigl(m - \sum_{w \ne v_0} c_w w\bigr) / v_0 \in \mathbb{N}$ satisfies $\sum_{v \in I} c_v v = m$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem 1.6(1)]
+Choose $c \in [1/2, 1)$ and $N_0 \ge 1$ such that $a_n \le c S_n$ for all $n \ge N_0$, and let $I = \{v \in \{1, \ldots, K\} : a_n = v \text{ for infinitely many } n\}$. For every $d \ge 2$, the finiteness of $\{1, \ldots, K\}$ and the hypothesis that $a_n \le K$ with $d \nmid a_n$ infinitely often produce $v \in I$ with $d \nmid v$; thus $I$ is nonempty and $\gcd(I) = 1$. Let $F$ be given by Lemma 5.1, set $G = H_a(N_0)$ and $M = F + G + 1$, and put $S_{\max} = \sum_{v \in I} M v$. Choose $N_1 \ge N_0$ so large that
+
+\[
+(1 - c) S_{N_1} \ge 2(S_{\max} + F + G + 2).
+\]
+
+By Lemma 2.1(1), $H_a(N_1) \le G$. Since each $v \in I$ occurs infinitely often, we may select pairwise disjoint index sets $(J_v)_{v \in I}$ in $[N_1, \infty)$ with $|J_v| = M$ and $a_n = v$ for all $n \in J_v$. Let $J = \bigsqcup_{v \in I} J_v$ and choose $N_2 \ge N_1$ with $J \subseteq [N_1, N_2)$, so $\sum_{n \in J} a_n = S_{\max}$.
+
+First, every integer $m \in [F, F + G]$ lies in $P_a(J)$: writing $m = \sum_{v \in I} c_v v$ by Lemma 5.1, each $v \ge 1$ implies $c_v \le c_v v \le m \le F + G < M = |J_v|$, so choosing a subset $T_v \subseteq J_v$ of size $c_v$ gives $\sum_{n \in \bigsqcup_v T_v} a_n = m$.
+
+Second, let $A_k = \{0, \ldots, k - 1\} \setminus J$ and $S'_k = \sum_{i \in A_k} a_i$ for $N_1 \le k \le N_2$. We prove by induction on $k$ that $P_a(A_k)$ has gap slack at most $G$ in $\{0, \ldots, S'_k\}$. For $k = N_1$, $A_{N_1} = \{0, \ldots, N_1 - 1\}$ and $H_a(N_1) \le G$. Passing from $k$ to $k + 1$: if $k \in J$ then $A_{k+1} = A_k$; if $k \notin J$, then $S_k \le S'_k + S_{\max}$ and $S'_k \ge S_{N_1}$, so $S_{\max} \le (1 - c) S'_k$ and hence $a_k \le c(S'_k + S_{\max}) \le c S'_k + c(1 - c) S'_k < S'_k$, so Lemma 2.1(1) preserves gap slack at most $G$.
+
+Now set $A = A_{N_2}$, $S' = S'_{N_2}$ (so $S_{N_2} = S' + S_{\max}$), and $g = S_{\max} + F + G$. For any $u \in [g, S_{N_2} - g]$, we have $0 \le u - (F + G) \le S'$, so there exists $p \in P_a(A)$ with $p \le u - (F + G) \le p + G$. Then $F \le u - p \le F + G$, whence $u - p \in P_a(J)$ and $u = p + (u - p) \in P_a(A \sqcup J) = P_a(N_2)$. Moreover, $2g \le (1 - c) S_{N_1} \le (1 - c) S_{N_2}$, so for all $n \ge N_2$, $a_n + 2g \le c S_n + (1 - c) S_n = S_n < S_n + 1$, and Lemma 2.1(3) implies $[g, S_n - g] \subseteq P_a(n)$ for all $n \ge N_2$. Once $S_n \ge 2g + 2$, $\lfloor S_n / 2 \rfloor \in P_a(n)$ and $M_a(n) = (S_n \bmod 2)$. If $a_n \le K$ for all $n$, then $0 \le r_a(n) \le K / n \to 0$ and for every $d \ge 2$ the divergence of $\sum_n d(a_n, d\mathbb{Z})$ forces $d \nmid a_n$ infinitely often, so the preceding criterion applies directly.
+\end{proof}
+
+\subsection{Discrete Fourier minor-arc criterion}
+
+We establish two elementary trigonometric inequalities valid without asymptotic constants:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For every $x \in \mathbb{R}$, $|\cos(\pi x)| \le \exp(-4 \|x\|^2)$. Indeed, setting $d = \|x\| \in [0, 1/2]$, periodicity gives $|\cos(\pi x)| = \cos(\pi d) = 1 - 2 \sin^2(\pi d / 2)$; concavity of $\sin$ on $[0, \pi]$ along the chord joining $0$ and $\pi / 4$ gives $\sin(\pi d / 2) \ge 2d \sin(\pi / 4) = \sqrt{2} d$, whence $\cos(\pi d) \le 1 - 4 d^2 \le \exp(-4 d^2)$.
+\item For every $t \in [0, 1]$, $\cos t \ge \exp(-t^2)$. Indeed, $\sin(t / 2) \le t / 2$ yields $\cos t = 1 - 2 \sin^2(t / 2) \ge 1 - t^2 / 2$, while $\exp(t^2) \ge 1 + t^2 + t^4 / 2$ yields $(1 - t^2 / 2) \exp(t^2) \ge 1 + t^2 (2 - t^4) / 4 \ge 1$.
+\end{enumerate}
+
+\begin{proof}[Proof of Theorem 1.6(2)]
+Set $M = S_n + 2$, $z = (S_n \bmod 2) \in \{0, 1\}$, and $N_{\mathrm{rep}} = \bigl|\{\varepsilon \in \{-1, 1\}^n : \sum_{j=0}^{n-1} \varepsilon_j a_j = z\}\bigr|$. For every $\varepsilon \in \{-1, 1\}^n$, the integer $w = \sum_{j=0}^{n-1} \varepsilon_j a_j - z$ satisfies $|w| \le S_n + 1 < 2M$, so orthogonality of $2M$-th roots of unity gives $\sum_{m=0}^{2M-1} e^{\pi i m w / M} = 2M \cdot \mathbf{1}_{w = 0}$. Interchanging the finite sums, factoring $\sum_{\varepsilon \in \{-1, 1\}^n} \prod_{j=0}^{n-1} e^{\pi i m \varepsilon_j a_j / M} = 2^n \prod_{j=0}^{n-1} \cos(\pi m a_j / M)$, taking real parts, and folding $m \leftrightarrow 2M - m$ (using $g(0) = 1$ and $g(M) = (-1)^{z + S_n} = 1$) yields
+
+\[
+M \cdot N_{\mathrm{rep}} = 2^n \left(1 + \sum_{m=1}^{M-1} g(m)\right), \qquad g(m) = \cos\left(\frac{\pi m z}{M}\right) \prod_{j=0}^{n-1} \cos\left(\frac{\pi m a_j}{M}\right).
+\]
+
+Furthermore, because $z + S_n$ is even, $g(M - m) = (-1)^{z + S_n} g(m) = g(m)$ for every $1 \le m \le M - 1$. Since $n \ge 1$ and $a_j \ge 1$, we have $1 \le A_n \le \sigma_n$. Define $K = \lfloor M / (\pi \sigma_n) \rfloor$ and $P = \lfloor M / (2 A_n) \rfloor$; by $2\pi \sigma_n \le M$, $2 \le K \le P$, $2K < M$, and $2P \le M$. Partition $\{1, \ldots, M - 1\}$ into three parts:
+
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Major-arc core} $\mathcal{M} = \{1, \ldots, K\} \sqcup \{M - K, \ldots, M - 1\}$: for $1 \le m \le K$, $\pi m / M \le 1 / \sigma_n$, so $\pi m a_j / M \le a_j / \sigma_n \le 1$ and $\pi m z / M \le 1$. By inequality (2), $\prod_{j=0}^{n-1} \cos(\pi m a_j / M) \ge \exp\bigl(-(\pi m \sigma_n / M)^2\bigr) \ge e^{-1} \ge 1/3$, while $\cos(\pi m z / M) \ge 1 - 1/2 = 1/2$, so $g(m) \ge 1/6$. By symmetry $g(M - m) = g(m)$, $\sum_{m \in \mathcal{M}} g(m) \ge 2K / 6 = K / 3$.
+\item \emph{Minor arc} $\mathcal{E} = \{m : P < m < M - P\}$: for each $m \in \mathcal{E}$, $\theta_m = \min(m / M, 1 - m / M)$ lies in $(1 / (2 A_n), 1/2]$ and satisfies $\|(m / M) a_j\| = \|\theta_m a_j\|$. By inequality (1) and the minor-arc hypothesis,
+\[
+  |g(m)| \le \exp\left(-4 \sum_{j=0}^{n-1} \|\theta_m a_j\|^2\right) < \frac{1}{20 \sigma_n}.
+  \]
+Since $|\mathcal{E}| \le M$, $\sum_{m \in \mathcal{E}} g(m) \ge -M / (20 \sigma_n)$.
+\item \emph{Positive collar} $\mathcal{C} = \{1, \ldots, M - 1\} \setminus (\mathcal{M} \cup \mathcal{E})$: every $m \in \mathcal{C}$ satisfies either $m \le P$ or $M - m \le P$, where $\pi m' a_j / M \le \pi / 2$ and $\pi m' z / M \le \pi / 2$, so every cosine factor is nonnegative and $g(m) \ge 0$.
+\end{itemize}
+
+Using $K > M / (\pi \sigma_n) - 1$ and $3\pi < 20$, we conclude that
+
+\[
+1 + \sum_{m=1}^{M-1} g(m) > 1 + \frac{1}{3}\left(\frac{M}{\pi \sigma_n} - 1\right) - \frac{M}{20 \sigma_n} = \frac{2}{3} + M \left(\frac{1}{3\pi \sigma_n} - \frac{1}{20 \sigma_n}\right) > 0.
+\]
+
+Hence $N_{\mathrm{rep}} > 0$, so $z \in \Sigma_a(n)$ and $M_a(n) = (S_n \bmod 2) \le 1$.
+\end{proof}
+
+\begin{remark}[Minor-arc localization of the counterexample]\label{rem:5_2}
+In the sequence $a$ of Theorem 1.2, at the end of stage $j + 1$ ($n = N_{j+1}$) the moving frequency $\theta_j = 1 / (2 v_{j+1})$ lies strictly inside the minor-arc window $(1 / (2 A_n), 1/2]$ because $A_n = 2 L_{j+1} v_{j+1} > v_{j+1}$, and annihilates every plateau term $\| \theta_j (2 t v_{j+1}) \| = 0$, leaving $\sum_{i < n} \|\theta_j a_i\|^2$ bounded independently of $L_{j+1}$ while $\log(20 \sigma_n)$ grows with $\log L_{j+1}$. Theorem 1.6(2) therefore pinpoints the exact failure of uniform minor-arc $L^2$ divergence across $\theta \in (1/(2 A_n), 1/2]$ that enables Theorem 1.2 despite pointwise $L^2$ divergence on $(0, 1)$ and compact-scale uniformity (Theorem 1.5(3)).
+\end{remark}
+
+\subsection{Unconditional resolution of the prime sequence}
+
+\begin{proof}[Proof of Theorem 1.7]
+We first prove (3) and (4) following Richert's inductive method \cite{Ric49} combined with Bertrand's postulate. For the initial primes $(p_0, p_1, p_2, p_3, p_4, p_5) = (2, 3, 5, 7, 11, 13)$, we have $M_p(1) = 2$, $M_p(2) = |3 - 2| = 1 = S_2 \bmod 2$, and $M_p(3) = |2 + 3 - 5| = 0 = S_3 \bmod 2$. At $n = 4$ ($S_4 = 17$), $[7, 10] = \{7, 3 + 5, 2 + 7, 3 + 7\} \subseteq P_p(4)$ (while $[7, S_n - 7]$ is empty for $n \le 3$). At $n = 5$ ($S_5 = 28$), $[7, 14] = [7, 10] \cup \{11, 5 + 7, 2 + 11, 3 + 11\} \subseteq P_p(5)$, and complementation $u \mapsto 28 - u$ covers $[15, 21]$, so $[7, S_5 - 7] \subseteq P_p(5)$. By Bertrand's postulate, $p_{k+1} \le 2 p_k$ for every $k \ge 0$. An immediate induction on $n \ge 5$ shows $p_n + 14 \le S_n + 1$: at $n = 5$, $13 + 14 = 27 \le 29$, and if $p_k + 14 \le S_k + 1$ then $p_{k+1} + 14 \le 2 p_k + 14 \le (S_k + p_k) + 1 = S_{k+1} + 1$. Lemma 2.1(3) therefore gives $[7, S_n - 7] \subseteq P_p(n)$ for all $n \ge 5$ (and hence all $n \ge 0$). For every $n \ge 4$, $S_n \ge 17$ ensures $\lfloor S_n / 2 \rfloor \in [7, S_n - 7] \subseteq P_p(n)$, so $M_p(n) = (S_n \bmod 2) \le 1$ for all $n \ge 2$.
+
+For (2), write $q = \alpha / \beta$ in lowest terms with integers $\alpha > \beta \ge 1$ (so $\alpha \ge 2$). For every $n \ge \alpha + 1$, $p_n \ge n > \alpha$ is prime, so $\alpha \nmid p_n$ and by coprimality $\alpha \nmid p_n \beta$. Thus $|p_n \beta - \alpha k| \ge 1$ for every $k \in \mathbb{Z}$, giving $d(p_n, q\mathbb{Z}) \ge 1 / \beta > 0$ and $\sum_{n=0}^{\infty} d(p_n, q\mathbb{Z}) = \infty$.
+
+For (1), let $\Delta(m) = \bigl|\{q \in (m, 2m] : q \text{ prime}\}\bigr|$. Factoring the central binomial coefficient $\binom{2m}{m}$ for $m \ge 4$ as in Erd\H{o}s's proof of Bertrand's postulate---every prime power $q^{v_q}$ dividing $\binom{2m}{m}$ satisfies $q^{v_q} \le 2m$, primes $q > \sqrt{2m}$ satisfy $v_q \le 1$, primes $q \in (2m/3, m]$ satisfy $v_q = 0$, and $\prod_{q \le 2m/3} q \le 4^{2m/3}$---together with the lower bound $4^m \le m \binom{2m}{m}$ yields
+
+\[
+4^m \le m (2m)^{\lfloor \sqrt{2m} \rfloor} 4^{2m/3} (2m)^{\Delta(m)}.
+\]
+
+Taking logarithms gives $\Delta(m) \log(2m) \ge (m / 3) \log 4 - (\sqrt{2m} + 1) \log(2m)$. Since $\log(2m) \le 4 (2m)^{1/4}$, we have $(\sqrt{2m} + K + 1) \log(2m) = O(m^{3/4}) < (m / 3) \log 4$ for every fixed $K$ and all sufficiently large $m$, whence $\Delta(m) \to \infty$ as $m \to \infty$. Given $\varepsilon > 0$, pick an integer $K > 4 / \varepsilon$ and $M_0$ with $\Delta(m) \ge K + 2$ for all $m \ge M_0$. For any $n$ with $p_n \ge 2 M_0 + 4$, setting $m = \lfloor p_n / 2 \rfloor \ge M_0$ produces at least $K$ primes strictly between $m$ and $p_n$, all of which precede $p_n$ and therefore contribute at least $K m$ to $S_n$. Since $p_n \le 3m$, we conclude $r_p(n) = p_n / S_n \le 3 / K < \varepsilon$, proving $\lim_{n \to \infty} r_p(n) = 0$ and $\limsup_{n \to \infty} r_p(n) = 0$.
+\end{proof}
+
+\subsection{Concluding remarks}
+
+Theorem 1.2 refutes Conjecture 1.1 on the entire interval $[\sqrt{2} - 1, 1]$ (even for strictly increasing $L^2$-divergent sequences and on a density-$1$ set of prefix lengths), while Theorem 1.3 shows that $\sqrt{2} - 1$ is the exact threshold for unimodular spanning of shifted hypercube slabs and for single-class periodic and even-core signed-sum locking. It remains open to determine whether Conjecture 1.1 holds whenever $\limsup_{n \to \infty} a_n / S_n < \sqrt{2} - 1$ (and in particular when $\lim_{n \to \infty} a_n / S_n = 0$), where any counterexample would necessarily avoid single-class periodic locking by Theorem 1.3 and bounded-scale alignment by Theorem 1.5(3), while violating the minor-arc $L^2$ threshold of Theorem 1.6(2) infinitely often.
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+
+All definitions, auxiliary lemmas, and main theorems of this paper are
+formalized in the $6{,}413$-line Lean~4 module \texttt{Mathoverflow515847.lean}
+in namespace \texttt{Mathoverflow515847}, importing only
+\texttt{Mathlib.NumberTheory.Bertrand}. All exported definitions are
+tactic-free; no \texttt{sorry}, \texttt{decide}, \texttt{native\_decide}, custom
+axioms, or heartbeat overrides are used; and all eight exported theorems depend
+only on the standard Lean~4 axioms \texttt{propext}, \texttt{Classical.choice},
+and \texttt{Quot.sound}. Table~\ref{tab:lean} records the correspondence between
+Sections~\ref{sec:intro}--\ref{sec:positive} and the exported declarations in
+\texttt{Mathoverflow515847}.
+
+\begin{table}[htbp]
+\centering
+\caption{Exported definitions and theorems in \texttt{Mathoverflow515847.lean}.}\label{tab:lean}
+\footnotesize
+\begin{tabular}{@{}llr@{}}
+\toprule
+Concept or result & Declaration in \texttt{Mathoverflow515847} & Line \\
+\midrule
+Sign vectors, $\Sigma_a(n)$, $P_a(n)$, $M_a(n)$ & \texttt{IsSignVec}, \texttt{signedSums}, \texttt{subsetSums}, \texttt{minSignedSum} & \texttt{\#L63} \\
+Scaled lattice distance and $\|x\|$ & \texttt{latticeDist}, \texttt{nearestIntDist} & \texttt{\#L79} \\
+$L^1$ and Cassels $L^2$ divergence & \texttt{HasDiophantineDivergence}, \texttt{HasL2DiophantineDivergence} & \texttt{\#L88} \\
+Step ratio and $\overline{\mathbb{R}}$-limsup & \texttt{stepRatio}, \texttt{stepRatioLimsup} & \texttt{\#L97} \\
+Gap slack and hole-run length $H_a(n)$ & \texttt{HasGapSlackAtMost}, \texttt{maxHoleRun} & \texttt{\#L108} \\
+Admissible weights, $F_k(u, t)$, $c^*$ & \texttt{IsAdmissibleWeights}, \texttt{shiftedSlab}, \texttt{criticalRatio} & \texttt{\#L118} \\
+\midrule
+Theorem~1.2 (density-$1$ on $[c^*, 1]$) & \texttt{exists\_strictMono\_counterexample} & \texttt{\#L6012} \\
+Disproof of Conjecture~1.1 & \texttt{mathoverflow\_515847} & \texttt{\#L6031} \\
+Theorem~1.3(1)--(2) (slab threshold) & \texttt{hypercube\_slab\_unimodular\_threshold} & \texttt{\#L6066} \\
+Theorem~1.3(3)--(4) (periodic/even-core) & \texttt{periodic\_gap\_phase\_transition} & \texttt{\#L6107} \\
+Theorem~1.4 (boundedness dichotomy) & \texttt{minSignedSum\_bdd\_dichotomy} & \texttt{\#L6229} \\
+Theorem~1.5 (iff and compactness) & \texttt{diophantine\_equivalence\_and\_compactness} & \texttt{\#L6292} \\
+Theorem~1.6 (Frobenius and Fourier) & \texttt{positive\_signed\_balance\_criteria} & \texttt{\#L6327} \\
+Theorem~1.7 (prime sequence $p_n$) & \texttt{prime\_sequence\_signed\_balance} & \texttt{\#L6399} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+\raggedright
+
+\bibitem{Bra42}
+A.~Brauer, \emph{On a problem of partitions}, Amer.\ J.\ Math.\ \textbf{64}
+  (1942), no.~1, 299--312,
+  \href{https://doi.org/10.2307/2371684}{doi:10.2307/2371684}.
+
+\bibitem{Bro61}
+J.~L.~Brown, Jr., \emph{Note on complete sequences of integers}, Amer.\ Math.\
+  Monthly \textbf{68} (1961), no.~6, 557--560,
+  \href{https://doi.org/10.2307/2311150}{doi:10.2307/2311150}.
+
+\bibitem{BEGL96}
+S.~A.~Burr, P.~Erd\H{o}s, R.~L.~Graham, and W.~W.~Li, \emph{Complete sequences
+  of sets of integer powers}, Acta Arith.\ \textbf{77} (1996), no.~2, 133--138,
+  \href{https://doi.org/10.4064/aa-77-2-133-138}{doi:10.4064/aa-77-2-133-138}.
+
+\bibitem{Cas60}
+J.~W.~S.~Cassels, \emph{On the representation of integers as the sums of
+  distinct summands taken from a fixed set}, Acta Sci.\ Math.\ (Szeged)
+  \textbf{21} (1960), 111--124.
+
+\bibitem{CFH16}
+Y.-G.~Chen, J.-H.~Fang, and N.~Hegyv\'ari, \emph{On the subset sums of
+  exponential type sequences}, Acta Arith.\ \textbf{173} (2016), no.~2,
+  141--150,
+  \href{https://doi.org/10.4064/aa8133-3-2016}{doi:10.4064/aa8133-3-2016}.
+
+\bibitem{Erd62}
+P.~Erd\H{o}s, \emph{On the representation of large integers as sums of distinct
+  summands taken from a fixed set}, Acta Arith.\ \textbf{7} (1962), no.~4,
+  345--354,
+  \href{https://doi.org/10.4064/aa-7-4-345-354}{doi:10.4064/aa-7-4-345-354}.
+
+\bibitem{Gra64}
+R.~L.~Graham, \emph{Complete sequences of polynomial values}, Duke Math.\ J.\
+  \textbf{31} (1964), no.~2, 275--285,
+  \href{https://doi.org/10.1215/S0012-7094-64-03126-6}{doi:10.1215/S0012-7094-64-03126-6}.
+
+\bibitem{Joh26}
+John~C, \emph{When can a sequence of positive integers be signed to give
+  eventually at most $1$}, MathOverflow question 515847, October~8, 2026,
+  \url{https://mathoverflow.net/questions/515847}.
+
+\bibitem{Ric49}
+H.-E.~Richert, \emph{\"Uber Zerlegungen in paarweise verschiedene Zahlen},
+  Norsk Mat.\ Tidsskr.\ \textbf{31} (1949), 120--122.
+
+\bibitem{Spe77}
+J.~Spencer, \emph{Balancing games}, J.\ Combin.\ Theory Ser.\ B \textbf{23}
+  (1977), no.~1, 68--74,
+  \href{https://doi.org/10.1016/0095-8956(77)90057-0}{doi:10.1016/0095-8956(77)90057-0}.
+
+\bibitem{Spr48}
+R.~Sprague, \emph{\"Uber Zerlegungen in ungleiche Quadratzahlen}, Math.\ Z.\
+  \textbf{51} (1948), no.~3, 289--290,
+  \href{https://doi.org/10.1007/BF01181594}{doi:10.1007/BF01181594}.
+
+\end{thebibliography}
+
+\end{document}

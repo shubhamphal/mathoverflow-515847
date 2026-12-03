@@ -1,0 +1,144 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Moving-Scale Obstructions and the Critical Step-Ratio Threshold for Signed Subset-Sum Balance (MathOverflow 515847)"
+  description: >-
+    Self-contained Lean 4 negative resolution of MathOverflow question 515847
+    (posed by John C on October 8, 2026), together with the sharp sqrt(2) - 1
+    hypercube-slab and periodic phase-transition theorems, the boundedness
+    dichotomy at step-ratio limit superior 1, unconditional positive balance
+    theorems via Brauer-Schur absorption, discrete Fourier analysis, and
+    Bertrand's postulate for the prime sequence, and the companion AMS LaTeX
+    paper in paper/mathoverflow_515847.tex. For every real c in
+    [sqrt(2) - 1, 1] and every integer B >= 2, we construct a strictly
+    increasing sequence of positive integers satisfying both the L^1 lattice
+    divergence hypothesis and Cassels's stronger L^2 divergence condition for
+    every real mu > 1, with exact EReal step-ratio limit superior c and minimum
+    absolute signed prefix sum M_a(n) = B on a set of prefix lengths of
+    asymptotic density 1.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.NT", "math.CO"]
+  msc2020: ["11B75", "11P70", "11J71", "05A05"]
+
+sources:
+  - title: "Moving-Scale Obstructions and the Critical Step-Ratio Threshold for Signed Subset-Sum Balance"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_515847.tex"
+    relationship: "other"
+    note: "Original negative resolution of MathOverflow question 515847 across the entire interval [sqrt(2) - 1, 1] via moving-modulus coprime cascades v_{j+1} = 2 k_j v_j + 1, together with the sharp sqrt(2) - 1 unimodular hypercube-slab and periodic phase-transition theorems, step-ratio-1 boundedness dichotomy, compact-scale uniformity, Brauer-Schur and discrete Fourier positive criteria, and exact signed balance for the primes; formalized in Mathoverflow515847.lean with AMS paper paper/mathoverflow_515847.{tex,pdf}."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "When can a sequence of positive integers be signed to give eventually at most 1?"
+    authors:
+      - "John C"
+    type: "website"
+    location: "https://mathoverflow.net/questions/515847"
+    relationship: "background"
+    note: "Source MathOverflow question 515847 (asked October 8, 2026 by John C), conjecturing that every sequence of positive integers with sum_n min_{k in Z} |a_n - mu k| = infty for all real mu > 1 and limsup_{n -> infty} a_n / sum_{i < n} a_i < 1 satisfies min_{eps in {-1, 1}^n} |sum_{i < n} eps_i a_i| <= 1 for all sufficiently large n."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+
+status:
+  scope: >-
+    Complete proof of all eight exported theorems in namespace
+    Mathoverflow515847 using the single Mathlib import
+    Mathlib.NumberTheory.Bertrand: strictly increasing L^1- and L^2-divergent
+    density-1 counterexamples with exact stepRatioLimsup = c and
+    minSignedSum = B for every c in [sqrt(2) - 1, 1] and B >= 2
+    (exists_strictMono_counterexample) and direct negation of the conjecture of
+    MathOverflow 515847 (mathoverflow_515847); exact (2Z)^k unimodular spanning
+    of shifted hypercube slabs up to c* = sqrt(2) - 1 and rank collapse at
+    k = 2 above c* (hypercube_slab_unimodular_threshold); single-class periodic
+    and even-core phase transition at c* (periodic_gap_phase_transition);
+    boundedness dichotomy for minSignedSum at stepRatioLimsup = 1
+    (minSignedSum_bdd_dichotomy); Diophantine equivalence, single-scale
+    obstruction, and compact-scale uniform divergence
+    (diophantine_equivalence_and_compactness); Brauer-Schur bounded-coprime and
+    discrete Fourier minor-arc positive balance theorems
+    (positive_signed_balance_criteria); and unconditional signed balance
+    M_p(n) = S_n mod 2 <= 1 for all n >= 2 for the prime sequence
+    (prime_sequence_signed_balance).
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system performing proof construction, Lean 4 formalization against Mathlib, kernel and axiom verification, comparator checking, and AMS paper preparation."
+      scope: "Original counterexamples, structural theorems, Lean 4 formalization, and manuscript drafting."
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel with strict Mathlib standard linting and official leanprover/comparator across all eight exported theorems (zero sorry, zero decide or native_decide, zero maxHeartbeats overrides, standard axioms propext, Classical.choice, and Quot.sound), statement-fidelity and non-vacuity audit against MathOverflow question 515847, independent exact verification of the moving-modulus recurrence, transition sign vectors, combined stage L^2 lower bound, hypercube-slab threshold, and prime subset-sum balance, and declaration-level alignment check against paper/mathoverflow_515847.tex."
+
+dependencies:
+  lean: "leanprover/lean4:v4.35.0-rc2"
+  mathlib: "v4.35.0-rc2"
+
+entrypoints:
+  - path: "Mathoverflow515847.lean"
+    description: "Self-contained formalization of the moving-scale counterexamples, sqrt(2) - 1 threshold theorems, boundedness dichotomy, and positive signed-balance theorems for MathOverflow question 515847."
+  - path: "Challenge.lean"
+    description: "Challenge interface containing all fifteen exported definitions and the eight theorem statements for leanprover/comparator."
+  - path: "Solution.lean"
+    description: "Solution module importing Mathoverflow515847 for comparator verification."
+
+alignment:
+  definitions: "matched"
+  statements:
+    - source: "Theorem 1.2 (paper/mathoverflow_515847.tex); strictly increasing L^2-divergent density-1 counterexamples across [sqrt(2) - 1, 1]"
+      lean: "Mathoverflow515847.exists_strictMono_counterexample"
+      module: "Mathoverflow515847"
+      status: "proved"
+      note: "Constructs for every c in [sqrt(2) - 1, 1] and B >= 2 a strictly increasing positive-integer sequence with L^1 and L^2 Diophantine divergence, exact stepRatioLimsup = c, and minSignedSum = B on a set of asymptotic density 1."
+    - source: "Theorem 1.2 / disproof of Conjecture 1.1 (paper/mathoverflow_515847.tex); negative resolution of MathOverflow 515847"
+      lean: "Mathoverflow515847.mathoverflow_515847"
+      module: "Mathoverflow515847"
+      status: "proved"
+      note: "Disproves the conjecture of MathOverflow question 515847 directly from exists_strictMono_counterexample at c = sqrt(2) - 1 < 1 and B = 2."
+    - source: "Theorem 1.3(1)-(2) (paper/mathoverflow_515847.tex); unimodular hypercube-slab spanning threshold at sqrt(2) - 1"
+      lean: "Mathoverflow515847.hypercube_slab_unimodular_threshold"
+      module: "Mathoverflow515847"
+      status: "proved"
+      note: "Proves shiftedSlab u t is nonempty with pairwise differences generating (2Z)^k for all c*-admissible u and |t| <= c*(1 + sum u_i), parity-lattice spanning at t = 0, and failure at k = 2 for every c > sqrt(2) - 1."
+    - source: "Theorem 1.3(3)-(4) (paper/mathoverflow_515847.tex); single-class periodic and even subset-sum core phase transition at sqrt(2) - 1"
+      lean: "Mathoverflow515847.periodic_gap_phase_transition"
+      module: "Mathoverflow515847"
+      status: "proved"
+      note: "Proves collapse of single-class mod-2d periodic locking at step ratios <= sqrt(2) - 1, absorption of wide even subset-sum cores strictly below sqrt(2) - 1, and critical escape at sqrt(2) - 1."
+    - source: "Theorem 1.4 (paper/mathoverflow_515847.tex); boundedness dichotomy for minSignedSum at step-ratio limit superior 1"
+      lean: "Mathoverflow515847.minSignedSum_bdd_dichotomy"
+      module: "Mathoverflow515847"
+      status: "proved"
+      note: "Proves eventual monotonicity of maxHoleRun and uniform boundedness of minSignedSum when stepRatioLimsup < 1, unboundedness when stepRatioLimsup > 1, and existence of a strictly increasing L^2-divergent sequence with unbounded minSignedSum at stepRatioLimsup = 1."
+    - source: "Theorem 1.5 (paper/mathoverflow_515847.tex); Diophantine equivalence, single-scale obstruction, and compact-scale uniformity"
+      lean: "Mathoverflow515847.diophantine_equivalence_and_compactness"
+      module: "Mathoverflow515847"
+      status: "proved"
+      note: "Proves nearest-integer attainment of latticeDist, equivalence of mu > 1 and theta in (0, 1) divergence, L^2 => L^1 implication, single-scale obstruction, and uniform partial-sum divergence on every compact [mu_1, mu_2] in (1, infty)."
+    - source: "Theorem 1.6 (paper/mathoverflow_515847.tex); positive signed-balance criteria via Brauer-Schur absorption and discrete Fourier analysis"
+      lean: "Mathoverflow515847.positive_signed_balance_criteria"
+      module: "Mathoverflow515847"
+      status: "proved"
+      note: "Proves eventual parity-minimal balance minSignedSum a n = S_n mod 2 under stepRatioLimsup < 1 with coprime bounded terms (including all bounded Diophantine-divergent sequences) and under a quantitative discrete Fourier minor-arc L^2 lower bound."
+    - source: "Theorem 1.7 (paper/mathoverflow_515847.tex); unconditional signed balance for the prime sequence"
+      lean: "Mathoverflow515847.prime_sequence_signed_balance"
+      module: "Mathoverflow515847"
+      status: "proved"
+      note: "Proves for p_n = Nat.nth Nat.Prime n that stepRatio tends to 0 (stepRatioLimsup = 0), rational Diophantine series diverge for all q > 1, [7, S_n - 7] lies in subsetSums p n, M_p(1) = 2, and M_p(n) = S_n mod 2 <= 1 for all n >= 2."
